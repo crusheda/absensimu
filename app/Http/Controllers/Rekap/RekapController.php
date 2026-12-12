@@ -14,7 +14,8 @@ use App\Models\ref_users;
 use Jenssegers\Agent\Agent;
 use Carbon\Carbon;
 use Auth,Validator,Redirect,Response,File,Storage;
-use Intervention\Image\Facades\Image;
+// use Intervention\Image\Facades\Image;
+use Illuminate\Support\Facades\Image;
 
 class RekapController extends Controller
 {
@@ -43,7 +44,7 @@ class RekapController extends Controller
         return view('pages.rekap.detail')->with('list',$data);
     }
 
-    function showFotoDetail($id, $status)
+    public function showFotoDetail($id, $status)
     {
         // 0 : pulang; 1 : berangkat
         $push = absensi::where('id', $id)->firstOrFail();
@@ -58,19 +59,44 @@ class RekapController extends Controller
             $path = storage_path('app/' . $push->path_in);
         }
 
+        if (!file_exists($path)) {
+            abort(404);
+        }
 
-        if (!file_exists($path)) abort(404);
+        $image = Image::read($path)->resize(500, 600);
 
-        // Resize gambar ke 500x500 (atau sesuaikan)
-        $image = Image::make($path)->resize(500, 600); // PAKSA 500x500
-        // $image = Image::make($path)->resize(500, 500, function ($constraint) {
-        //     $constraint->aspectRatio(); // Jaga proporsi
-        //     $constraint->upsize();      // Hindari memperbesar gambar kecil
-        // });
-
-        // Kirim sebagai response gambar
-        return $image->response(); // default JPEG, bisa pakai ->encode('png') dll
+        return response($image->toJpeg(), 200)
+            ->header('Content-Type', 'image/jpeg')
+            ->header('Cache-Control', 'public, max-age=86400');
     }
+    // function showFotoDetail($id, $status)
+    // {
+    //     // 0 : pulang; 1 : berangkat
+    //     $push = absensi::where('id', $id)->firstOrFail();
+
+    //     if ($status == 0) {
+    //         if ($push->path_out == null) {
+    //             $path = public_path('images/noimg.jpg');
+    //         } else {
+    //             $path = storage_path('app/' . $push->path_out);
+    //         }
+    //     } else {
+    //         $path = storage_path('app/' . $push->path_in);
+    //     }
+
+
+    //     if (!file_exists($path)) abort(404);
+
+    //     // Resize gambar ke 500x500 (atau sesuaikan)
+    //     $image = Image::make($path)->resize(500, 600); // PAKSA 500x500
+    //     // $image = Image::make($path)->resize(500, 500, function ($constraint) {
+    //     //     $constraint->aspectRatio(); // Jaga proporsi
+    //     //     $constraint->upsize();      // Hindari memperbesar gambar kecil
+    //     // });
+
+    //     // Kirim sebagai response gambar
+    //     return $image->response(); // default JPEG, bisa pakai ->encode('png') dll
+    // }
 
     // API ARERA -----------------------------------------------------------------------------------------
     function showRekap($user)

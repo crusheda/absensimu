@@ -1,0 +1,22 @@
+{
+    "id": "/",
+    "name": "E-Absensi",
+    "short_name": "E-Absensi",
+    "description": "Aplikasi Absensi Digital",
+    "start_url": "/dashboard",
+    "scope": "/",
+    "display": "standalone",
+    "orientation": "portrait",
+    "background_color": "#ffffff",
+    "theme_color": "#536dfe",
+    "lang": "id",
+    "categories": ["productivity", "business"],
+    "icons": [
+        {
+            "src": "/icons/icon.svg",
+            "sizes": "any",
+            "type": "image/svg+xml",
+            "purpose": "any maskable"
+        }
+    ]
+}

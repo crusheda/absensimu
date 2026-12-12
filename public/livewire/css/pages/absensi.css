@@ -1,0 +1,760 @@
+.absensi-page {
+    --absensi-primary: var(--primary, #2563eb);
+    --absensi-surface: var(--surface, #ffffff);
+    --absensi-text: var(--text, #172033);
+    --absensi-muted: var(--text-muted, #7b8496);
+    --absensi-border: var(--border, rgba(120, 130, 150, .18));
+    --absensi-radius: 18px;
+    color: var(--absensi-text);
+    padding-bottom: 32px;
+}
+
+.absensi-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 22px;
+}
+
+.absensi-eyebrow {
+    display: block;
+    margin-bottom: 5px;
+    color: var(--absensi-primary);
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 1.3px;
+}
+
+.absensi-heading h2 {
+    margin: 0;
+    font-size: clamp(22px, 4vw, 29px);
+    font-weight: 800;
+    letter-spacing: -.6px;
+}
+
+.absensi-heading p {
+    margin: 6px 0 0;
+    color: var(--absensi-muted);
+    font-size: 13px;
+}
+
+.absensi-live-clock {
+    flex: 0 0 auto;
+    padding: 10px 14px;
+    border: 1px solid var(--absensi-border);
+    border-radius: 12px;
+    background: var(--absensi-surface);
+    font-size: 17px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+}
+
+.absensi-status-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+    margin-bottom: 18px;
+}
+
+.absensi-status-card {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    min-width: 0;
+    padding: 16px;
+    border: 1px solid var(--absensi-border);
+    border-radius: var(--absensi-radius);
+    background: var(--absensi-surface);
+}
+
+.absensi-status-icon {
+    display: grid;
+    flex: 0 0 42px;
+    width: 42px;
+    height: 42px;
+    place-items: center;
+    border-radius: 13px;
+    background: color-mix(in srgb, var(--absensi-primary) 12%, transparent);
+    color: var(--absensi-primary);
+    font-size: 20px;
+}
+
+.absensi-status-content {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.absensi-status-content span {
+    color: var(--absensi-muted);
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.absensi-status-content strong {
+    overflow: hidden;
+    font-size: 13px;
+    font-weight: 800;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.absensi-status-content small {
+    color: var(--absensi-muted);
+    font-size: 10px;
+    line-height: 1.4;
+}
+
+.absensi-main-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(320px, .9fr);
+    align-items: start;
+    gap: 18px;
+}
+
+.absensi-panel {
+    min-width: 0;
+    padding: 20px;
+    border: 1px solid var(--absensi-border);
+    border-radius: var(--absensi-radius);
+    background: var(--absensi-surface);
+    box-shadow: 0 8px 28px rgba(20, 30, 50, .045);
+}
+
+.absensi-panel-heading {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 17px;
+}
+
+.absensi-panel-heading h3 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 800;
+}
+
+.absensi-panel-heading p {
+    margin: 5px 0 0;
+    color: var(--absensi-muted);
+    font-size: 12px;
+}
+
+.absensi-live-indicator {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 5px 9px;
+    border-radius: 20px;
+    background: rgba(34, 197, 94, .10);
+    color: #16a34a;
+    font-size: 10px;
+    font-weight: 800;
+}
+
+.absensi-live-indicator span {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #22c55e;
+    box-shadow: 0 0 0 4px rgba(34, 197, 94, .12);
+}
+
+.absensi-camera-frame {
+    position: relative;
+    overflow: hidden;
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    border-radius: 16px;
+    background: #101827;
+}
+
+.absensi-camera-frame video {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform .2s ease;
+}
+
+
+.absensi-face-guide {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 13px;
+    pointer-events: none;
+}
+
+.absensi-face-oval {
+    width: min(47%, 190px);
+    height: 68%;
+    border: 2px dashed rgba(255, 255, 255, .85);
+    border-radius: 48% 48% 45% 45%;
+    box-shadow: 0 0 0 999px rgba(0, 0, 0, .10);
+}
+
+.absensi-face-guide span {
+    padding: 5px 10px;
+    border-radius: 20px;
+    background: rgba(0, 0, 0, .45);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.absensi-camera-placeholder {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 9px;
+    padding: 20px;
+    background: #101827;
+    color: #fff;
+    text-align: center;
+}
+
+.absensi-camera-placeholder[hidden] {
+    display: none;
+}
+
+.absensi-camera-placeholder i {
+    color: rgba(255, 255, 255, .7);
+    font-size: 36px;
+}
+
+.absensi-camera-placeholder strong {
+    font-size: 14px;
+}
+
+.absensi-camera-placeholder span {
+    max-width: 240px;
+    color: rgba(255, 255, 255, .65);
+    font-size: 11px;
+}
+
+.absensi-camera-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 13px;
+}
+
+.absensi-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 43px;
+    padding: 10px 14px;
+    border: 1px solid transparent;
+    border-radius: 11px;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: transform .15s ease, opacity .15s ease, background .15s ease;
+}
+
+.absensi-btn:active {
+    transform: scale(.98);
+}
+
+.absensi-btn:disabled {
+    opacity: .45;
+    cursor: not-allowed;
+    transform: none;
+}
+
+.absensi-btn-secondary {
+    border-color: var(--absensi-border);
+    background: transparent;
+    color: var(--absensi-text);
+}
+
+.absensi-btn-primary {
+    background: var(--absensi-primary);
+    color: #fff;
+}
+
+.absensi-btn-ghost {
+    width: 100%;
+    margin-top: 9px;
+    background: transparent;
+    color: var(--absensi-muted);
+}
+
+.absensi-camera-note {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    margin-top: 15px;
+    color: var(--absensi-muted);
+    font-size: 11px;
+    line-height: 1.5;
+}
+
+.absensi-mode-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.absensi-mode {
+    display: flex;
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 6px;
+    min-height: 110px;
+    padding: 14px;
+    border: 1px solid var(--absensi-border);
+    border-radius: 14px;
+    background: transparent;
+    color: var(--absensi-text);
+    text-align: left;
+    cursor: pointer;
+    transition: border-color .15s ease, background .15s ease, transform .15s ease;
+}
+
+.absensi-mode:hover {
+    transform: translateY(-1px);
+}
+
+.absensi-mode.active {
+    border-color: var(--absensi-primary);
+    background: color-mix(in srgb, var(--absensi-primary) 9%, transparent);
+}
+
+.absensi-mode > i {
+    color: var(--absensi-primary);
+    font-size: 21px;
+}
+
+.absensi-mode > span {
+    font-size: 13px;
+    font-weight: 800;
+}
+
+.absensi-mode > small {
+    color: var(--absensi-muted);
+    font-size: 10px;
+}
+
+.absensi-keterangan-wrap {
+    margin-top: 18px;
+}
+
+.absensi-keterangan-wrap[hidden] {
+    display: none;
+}
+
+.absensi-keterangan-wrap label {
+    display: block;
+    margin-bottom: 7px;
+    font-size: 12px;
+    font-weight: 800;
+}
+
+.absensi-keterangan-wrap label span {
+    color: #dc5656;
+    font-size: 10px;
+    font-weight: 600;
+}
+
+.absensi-keterangan-wrap textarea {
+    width: 100%;
+    min-height: 95px;
+    padding: 12px;
+    border: 1px solid var(--absensi-border);
+    border-radius: 11px;
+    background: transparent;
+    color: var(--absensi-text);
+    font: inherit;
+    font-size: 12px;
+    resize: vertical;
+}
+
+.absensi-keterangan-wrap textarea:focus {
+    border-color: var(--absensi-primary);
+    outline: 2px solid color-mix(in srgb, var(--absensi-primary) 15%, transparent);
+}
+
+.absensi-keterangan-wrap > small {
+    display: block;
+    margin-top: 5px;
+    color: var(--absensi-muted);
+    font-size: 10px;
+    text-align: right;
+}
+
+.absensi-selected-info {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    margin: 17px 0;
+    padding: 12px;
+    border-radius: 11px;
+    background: color-mix(in srgb, var(--absensi-primary) 8%, transparent);
+    color: var(--absensi-muted);
+    font-size: 11px;
+    line-height: 1.5;
+}
+
+.absensi-selected-info i {
+    flex: 0 0 auto;
+    color: var(--absensi-primary);
+    font-size: 15px;
+}
+
+.absensi-submit {
+    width: 100%;
+    min-height: 49px;
+    font-size: 13px;
+}
+
+.absensi-feedback {
+    margin-top: 13px;
+    padding: 12px 14px;
+    border: 1px solid var(--absensi-border);
+    border-radius: 11px;
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+.absensi-feedback[hidden] {
+    display: none;
+}
+
+.absensi-feedback.is-success {
+    border-color: rgba(22, 163, 74, .25);
+    background: rgba(22, 163, 74, .09);
+    color: #16a34a;
+}
+
+.absensi-feedback.is-error {
+    border-color: rgba(220, 70, 70, .25);
+    background: rgba(220, 70, 70, .09);
+    color: #dc5656;
+}
+
+.absensi-feedback.is-warning {
+    border-color: rgba(217, 145, 30, .25);
+    background: rgba(217, 145, 30, .09);
+    color: #c1841d;
+}
+
+.absensi-feedback.is-info {
+    background: color-mix(in srgb, var(--absensi-primary) 8%, transparent);
+}
+
+.absensi-security-note {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    margin-top: 18px;
+    padding: 15px 17px;
+    border: 1px solid var(--absensi-border);
+    border-radius: 14px;
+    background: var(--absensi-surface);
+}
+
+.absensi-security-note > i {
+    color: #16a34a;
+    font-size: 22px;
+}
+
+.absensi-security-note strong {
+    font-size: 12px;
+    font-weight: 800;
+}
+
+.absensi-security-note p {
+    margin: 4px 0 0;
+    color: var(--absensi-muted);
+    font-size: 11px;
+    line-height: 1.5;
+}
+
+@media (max-width: 900px) {
+    .absensi-main-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 575px) {
+    .absensi-page {
+        padding-bottom: 22px;
+    }
+
+    .absensi-heading {
+        align-items: flex-start;
+    }
+
+    .absensi-heading h2 {
+        font-size: 22px;
+    }
+
+    .absensi-heading p {
+        max-width: 240px;
+        font-size: 11px;
+        line-height: 1.5;
+    }
+
+    .absensi-live-clock {
+        padding: 8px 10px;
+        font-size: 14px;
+    }
+
+    .absensi-status-grid {
+        gap: 9px;
+    }
+
+    .absensi-status-card {
+        gap: 9px;
+        padding: 11px;
+        border-radius: 14px;
+    }
+
+    .absensi-status-icon {
+        flex-basis: 34px;
+        width: 34px;
+        height: 34px;
+        font-size: 17px;
+    }
+
+    .absensi-status-content strong {
+        font-size: 11px;
+    }
+
+    .absensi-status-content small {
+        font-size: 9px;
+    }
+
+    .absensi-panel {
+        padding: 14px;
+        border-radius: 15px;
+    }
+
+    .absensi-camera-actions .absensi-btn {
+        flex: 1 1 auto;
+        padding: 9px 10px;
+        font-size: 10px;
+    }
+
+    .absensi-mode {
+        min-height: 100px;
+        padding: 12px;
+    }
+}
+
+
+/* =========================================================
+   LIVE GPS MAP
+========================================================= */
+
+.absensi-map-panel {
+    overflow: hidden;
+    margin-bottom: 18px;
+    border: 1px solid var(--absensi-border);
+    border-radius: var(--absensi-radius);
+    background: var(--absensi-surface);
+    box-shadow: 0 8px 28px rgba(20, 30, 50, .045);
+}
+
+.absensi-map-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 17px 19px;
+}
+
+.absensi-map-heading h3 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 800;
+}
+
+.absensi-map-heading h3 i {
+    margin-right: 5px;
+    color: var(--absensi-primary);
+}
+
+.absensi-map-heading p {
+    margin: 5px 0 0;
+    color: var(--absensi-muted);
+    font-size: 11px;
+}
+
+.absensi-map-live {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    white-space: nowrap;
+    color: #16a34a;
+    font-size: 10px;
+    font-weight: 800;
+}
+
+.absensi-map-live span {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #22c55e;
+    box-shadow: 0 0 0 4px rgba(34, 197, 94, .12);
+}
+
+#absensi-map {
+    z-index: 1;
+    width: 100%;
+    height: 330px;
+    background: #e8edf2;
+}
+
+.absensi-map-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 15px;
+    padding: 12px 17px;
+    border-top: 1px solid var(--absensi-border);
+    color: var(--absensi-muted);
+    font-size: 10px;
+}
+
+.absensi-map-legend span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.absensi-map-dot {
+    display: inline-block;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+}
+
+.absensi-map-dot.user {
+    background: #2563eb;
+}
+
+.absensi-map-dot.hospital {
+    background: #dc2626;
+}
+
+.absensi-map-circle {
+    width: 11px;
+    height: 11px;
+    border: 2px solid #dc2626;
+    border-radius: 50%;
+    background: rgba(220, 38, 38, .12);
+}
+
+/* =========================================================
+   PHOTO CAPTURE AND PREVIEW
+========================================================= */
+
+.absensi-camera-frame #absensi-photo-preview {
+    position: absolute;
+    z-index: 3;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.absensi-camera-frame #absensi-photo-preview[hidden] {
+    display: none;
+}
+
+.absensi-camera-frame.is-captured video,
+.absensi-camera-frame.is-captured .absensi-face-guide {
+    visibility: hidden;
+}
+
+.absensi-capture-actions {
+    display: flex;
+    gap: 9px;
+    margin-top: 13px;
+}
+
+.absensi-capture-actions .absensi-btn {
+    flex: 1;
+}
+
+.absensi-photo-status {
+    margin-top: 8px;
+    color: var(--absensi-muted);
+    font-size: 11px;
+    text-align: center;
+}
+
+.absensi-photo-status.is-ready {
+    color: #16a34a;
+    font-weight: 700;
+}
+
+@media (max-width: 575px) {
+    #absensi-map {
+        height: 280px;
+    }
+
+    .absensi-map-heading {
+        padding: 14px;
+    }
+
+    .absensi-map-legend {
+        gap: 9px;
+        padding: 10px 13px;
+        font-size: 9px;
+    }
+}
+
+.absensi-user-marker {
+    position: relative;
+    border: 0;
+    background: transparent;
+}
+
+.absensi-user-marker-pulse {
+    position: absolute;
+    inset: 0;
+    border: 2px solid rgba(37, 99, 235, .35);
+    border-radius: 50%;
+    background: rgba(37, 99, 235, .18);
+    animation: absensi-gps-pulse 1.8s infinite;
+}
+
+.absensi-user-marker-dot {
+    position: absolute;
+    top: 7px;
+    left: 7px;
+    width: 12px;
+    height: 12px;
+    border: 2px solid #fff;
+    border-radius: 50%;
+    background: #2563eb;
+    box-shadow: 0 1px 5px rgba(0, 0, 0, .35);
+}
+
+@keyframes absensi-gps-pulse {
+    0% {
+        transform: scale(.8);
+        opacity: .9;
+    }
+
+    100% {
+        transform: scale(2.2);
+        opacity: 0;
+    }
+}

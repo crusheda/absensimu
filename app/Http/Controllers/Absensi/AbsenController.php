@@ -129,6 +129,7 @@ class AbsenController extends Controller
 
     function validateJadwal($user,$oncall) // KHUSUS MASUK SHIFT
     {
+        $now = Carbon::now('Asia/Jakarta');
         $time = Carbon::now()->isoFormat('HH:mm:ss'); // 24 hour
         $today = Carbon::now()->isoFormat('YYYY-MM-DD');
         $tommorow = Carbon::now()->addDays(1)->isoFormat('YYYY-MM-DD');
@@ -159,6 +160,13 @@ class AbsenController extends Controller
                         ->orderBy('kepegawaian_jadwal_detail.id','DESC')
                         ->first();
 
+        if (!$jadwal || empty($jadwal->$hit)) {
+            return response()->json([
+                'message' => 'Jadwal masuk hari ini tidak ditemukan. Silakan konfirmasi kepada Administrator Jadwal.',
+                'code' => 400,
+            ]);
+        }
+
         // EXECUTE
         $callShift = $jadwal->$hit;
 
@@ -177,63 +185,74 @@ class AbsenController extends Controller
                     ->where('referensi_jadwal_shift.singkat',$callShift)
                     ->where('referensi_jadwal_shift.deleted_at',null)
                     ->first();
-            // $shift = ref_shift::where('singkat',$callShift)->where('pegawai_id',$jadwal->id_atasan)->orderBy('updated_at','DESC')->first();
 
-            // print_r($shift);
-            // die();
             if ($shift) {
-                $jam_masuk = Carbon::parse($shift->berangkat);
-                $jam_pulang = Carbon::parse($shift->pulang);
 
-                if ($jam_pulang->greaterThan($jam_masuk)) {
-                    $lewat_hari = 0; // TIDAK LEWAT HARI
-                } else {
-                    $lewat_hari = 1; // LEWAT HARI / MALAM
+                $jamMasuk = Carbon::createFromFormat(
+                    'Y-m-d H:i:s',
+                    $now->toDateString() . ' ' . $shift->berangkat,
+                    'Asia/Jakarta'
+                );
+
+                $jamPulang = Carbon::createFromFormat(
+                    'Y-m-d H:i:s',
+                    $now->toDateString() . ' ' . $shift->pulang,
+                    'Asia/Jakarta'
+                );
+
+                // Tentukan apakah shift melewati tengah malam.
+                $lewatHari = $jamPulang->lessThanOrEqualTo($jamMasuk) ? 1 : 0;
+
+                if ($lewatHari) {
+                    $jamPulang->addDay();
                 }
 
-                // VALIDATING JAM MASUK
-                if ($jam_pulang->greaterThan($jam_masuk)) { // KECUALI MALAM ATAU LEWAT HARI
-                    if ($time >= Carbon::parse($shift->berangkat)->subHour(2)->isoFormat('HH:mm:ss') && $time <= Carbon::parse($shift->pulang)->isoFormat('HH:mm:ss')) { // DALAM JAM KERJA (MIN 2 JAM SEBELUM JAM MASUK)
-                        return Response::json(array(
-                            'message' => 'Anda berada di Waktu Masuk Kerja!',
-                            'lewat_hari' => $lewat_hari,
-                            'kd_shift' => $shift->singkat,
-                            'nm_shift' => $shift->shift,
-                            // 'berangkat' => Carbon::parse($today.' '.$shift->berangkat)->toDateTimeString(),
-                            // 'pulang' => Carbon::parse($today.' '.$shift->pulang)->toDateTimeString(),
-                            'berangkat' => Carbon::createFromFormat('Y-m-d H:i:s', $today . ' ' . $shift->berangkat, 'Asia/Jakarta')->format('Y-m-d H:i:s'),
-                            'pulang' => Carbon::createFromFormat('Y-m-d H:i:s', $today . ' ' . $shift->pulang, 'Asia/Jakarta')->format('Y-m-d H:i:s'),
-                            'code' => 200,
-                        ));
-                    } else {
-                        return Response::json(array(
-                            'message' => 'Absen Masuk belum tersedia!',
-                            'code' => 400,
-                        ));
-                    }
-                } else { // KHUSUS JAGA LEWAT HARI (SHIFT MALAM)
-                    $now = Carbon::now();
-                    $today = Carbon::now()->isoFormat('YYYY-MM-DD');
-                    $tomorow = Carbon::now()->addDay(1)->isoFormat('YYYY-MM-DD');
-                    $convBerangkat = Carbon::parse($today.' '.$shift->berangkat)->subHour(2); // MULAI ABSENSI MINIMAL 2 JAM SEBELUM JAM MASUK
-                    $convPulang = Carbon::parse($tomorow.' '.$shift->pulang);
-                    if ($now >= $convBerangkat && $now <= $convPulang) { // DALAM JAM KERJA
-                        return Response::json(array(
-                            'message' => 'Anda berada di Waktu Masuk Kerja!',
-                            'lewat_hari' => $lewat_hari,
-                            'kd_shift' => $shift->singkat,
-                            'nm_shift' => $shift->shift,
-                            'berangkat' => Carbon::createFromFormat('Y-m-d H:i:s', $today . ' ' . $shift->berangkat, 'Asia/Jakarta')->format('Y-m-d H:i:s'),
-                            'pulang' => Carbon::createFromFormat('Y-m-d H:i:s', $tommorow . ' ' . $shift->pulang, 'Asia/Jakarta')->format('Y-m-d H:i:s'),
-                            'code' => 200,
-                        ));
-                    } else {
-                        return Response::json(array(
-                            'message' => 'Absen Masuk belum tersedia!',
-                            'code' => 400,
-                        ));
-                    }
+                // Absensi dapat dilakukan mulai 2 jam sebelum jam masuk.
+                $mulaiAbsensi = $jamMasuk->copy()->subHours(2);
+
+                // Belum masuk waktu absensi.
+                if ($now->lessThan($mulaiAbsensi)) {
+                    $selisih = $now->diff($mulaiAbsensi);
+
+                    return Response::json([
+                        'title' => 'Absensi Belum Tersedia',
+                        'message' => 'Anda belum memasuki waktu absensi.',
+                        'detail' => 'Absensi shift ' . $shift->shift .
+                            ' baru dapat dilakukan mulai pukul ' .
+                            $mulaiAbsensi->format('H:i') . ' WIB. ' .
+                            'Jadwal masuk Anda pukul ' .
+                            $jamMasuk->format('H:i') . ' WIB.',
+                        'remaining' => sprintf(
+                            '%d jam %d menit lagi.',
+                            ($selisih->days * 24) + $selisih->h,
+                            $selisih->i
+                        ),
+                        'code' => 400,
+                    ]);
                 }
+
+                // Sudah melewati waktu absensi.
+                if ($now->greaterThan($jamPulang)) {
+                    return Response::json([
+                        'title' => 'Waktu Absensi Berakhir',
+                        'message' => 'Waktu absensi masuk untuk shift ini sudah berakhir.',
+                        'detail' => 'Batas waktu absensi masuk adalah pukul ' .
+                            $jamPulang->format('H:i') . ' WIB.',
+                        'code' => 400,
+                    ]);
+                }
+
+                // Waktu absensi tersedia.
+                return Response::json([
+                    'title' => 'Waktu Absensi Tersedia',
+                    'message' => 'Anda berada dalam waktu absensi.',
+                    'lewat_hari' => $lewatHari,
+                    'kd_shift' => $shift->singkat,
+                    'nm_shift' => $shift->shift,
+                    'berangkat' => $jamMasuk->format('Y-m-d H:i:s'),
+                    'pulang' => $jamPulang->format('Y-m-d H:i:s'),
+                    'code' => 200,
+                ]);
             } else {
                 return Response::json(array(
                     'message' => 'Shfit tidak valid. Silakan menghubung Admin Jadwal untuk memastikan Nama Referensi Shift sudah benar dan Valid!',
@@ -248,90 +267,150 @@ class AbsenController extends Controller
         }
     }
 
-    function validateIjin($user) // KHUSUS MASUK SHIFT
+    function validateIjin($user)
     {
-        $time = Carbon::now()->isoFormat('HH:mm:ss'); // 24 hour
-        $today = Carbon::now()->isoFormat('YYYY-MM-DD');
-        $tommorow = Carbon::now()->addDays(1)->isoFormat('YYYY-MM-DD');
-        $tahun = Carbon::now()->isoFormat('YYYY');
-        $bulan = Carbon::now()->isoFormat('MM');
-        $tgl = Carbon::now()->isoFormat('D');
-        $hit = "tgl".$tgl;
+        $now = Carbon::now('Asia/Jakarta');
+        $today = $now->toDateString();
 
-        $jadwal = jadwal_detail::leftJoin('kepegawaian_jadwal', function($join) {
-                            $join->on('kepegawaian_jadwal.id', '=', 'kepegawaian_jadwal_detail.id_jadwal')
-                                ->whereNull('kepegawaian_jadwal.deleted_at');
-                        })
-                        ->select('kepegawaian_jadwal.pegawai_id as id_atasan','kepegawaian_jadwal.staf','kepegawaian_jadwal.bulan','kepegawaian_jadwal.tahun','kepegawaian_jadwal_detail.*')
-                        // ->whereJsonContains('kepegawaian_jadwal.staf', $user)
-                        ->where('kepegawaian_jadwal_detail.pegawai_id',$user)
-                        ->where('kepegawaian_jadwal.bulan',$bulan)
-                        ->where('kepegawaian_jadwal.tahun',$tahun)
-                        ->whereNull('kepegawaian_jadwal_detail.deleted_at')
-                        ->orderBy('kepegawaian_jadwal_detail.id','DESC')
-                        ->first();
+        $tahun = $now->format('Y');
+        $bulan = $now->format('m');
+        $hit = 'tgl' . $now->day;
 
-        // EXECUTE
-        $callShift = $jadwal->$hit;
+        $jadwal = jadwal_detail::leftJoin('kepegawaian_jadwal', function ($join) {
+                $join->on(
+                    'kepegawaian_jadwal.id',
+                    '=',
+                    'kepegawaian_jadwal_detail.id_jadwal'
+                )->whereNull('kepegawaian_jadwal.deleted_at');
+            })
+            ->select(
+                'kepegawaian_jadwal.pegawai_id as id_atasan',
+                'kepegawaian_jadwal.progress as progress',
+                'kepegawaian_jadwal_detail.*'
+            )
+            ->where('kepegawaian_jadwal_detail.pegawai_id', $user)
+            ->where('kepegawaian_jadwal.bulan', $bulan)
+            ->where('kepegawaian_jadwal.tahun', $tahun)
+            ->whereIn('kepegawaian_jadwal.progress', [2, 3])
+            ->whereNull('kepegawaian_jadwal_detail.deleted_at')
+            ->orderByDesc('kepegawaian_jadwal_detail.id')
+            ->first();
 
-        // FIND SHIFT
-        $shift = ref_shift::leftJoin('referensi_jadwal_users', function($join) {
-                    $join->on('referensi_jadwal_users.pegawai_id', '=', 'referensi_jadwal_shift.pegawai_id')
-                        ->whereNull('referensi_jadwal_users.deleted_at');
-                })
-                ->select('referensi_jadwal_shift.*')
-                ->whereRaw("
-                    FIND_IN_SET(?,
-                        REPLACE(REPLACE(REPLACE(referensi_jadwal_users.staf, '\"', ''), '[', ''), ']', '')
-                    )
-                ", [$jadwal->id_atasan])
-                ->where('referensi_jadwal_shift.singkat',$callShift)
-                ->where('referensi_jadwal_shift.deleted_at',null)
-                ->first();
-        // $shift = ref_shift::where('singkat',$callShift)->where('pegawai_id',$jadwal->id_atasan)->orderBy('updated_at','DESC')->first();
+        if (!$jadwal || empty($jadwal->$hit) || empty($jadwal->id_atasan)) {
+            return response()->json([
+                'message' => 'Jadwal hari ini tidak ditemukan. Pengajuan tidak dapat dilanjutkan.',
+                'code' => 400,
+            ]);
+        }
 
-        // VALIDATING
-        return Response::json(array(
-            'message' => 'Anda berada di Waktu Masuk Kerja!',
-            'lewat_hari' => 0,
+        if ((int) $jadwal->progress !== 3) {
+            return response()->json([
+                'message' => 'Jadwal belum divalidasi oleh bagian Kepegawaian. Pengajuan tidak dapat dilanjutkan.',
+                'code' => 400,
+            ]);
+        }
+
+        $kodeShift = $jadwal->$hit;
+
+        $shift = ref_shift::leftJoin('referensi_jadwal_users', function ($join) {
+                $join->on(
+                    'referensi_jadwal_users.pegawai_id',
+                    '=',
+                    'referensi_jadwal_shift.pegawai_id'
+                )->whereNull('referensi_jadwal_users.deleted_at');
+            })
+            ->select('referensi_jadwal_shift.*')
+            ->whereRaw(
+                "FIND_IN_SET(
+                    ?,
+                    REPLACE(REPLACE(REPLACE(referensi_jadwal_users.staf, '\"', ''), '[', ''), ']', '')
+                )",
+                [$jadwal->id_atasan]
+            )
+            ->where('referensi_jadwal_shift.singkat', $kodeShift)
+            ->whereNull('referensi_jadwal_shift.deleted_at')
+            ->first();
+
+        if (!$shift) {
+            return response()->json([
+                'message' => 'Referensi shift tidak ditemukan. Silakan menghubungi Administrator Jadwal.',
+                'code' => 400,
+            ]);
+        }
+
+        $jamMasuk = Carbon::parse(
+            $today . ' ' . $shift->berangkat,
+            'Asia/Jakarta'
+        );
+
+        $jamPulang = Carbon::parse(
+            $today . ' ' . $shift->pulang,
+            'Asia/Jakarta'
+        );
+
+        $lewatHari = $jamPulang->lessThanOrEqualTo($jamMasuk) ? 1 : 0;
+
+        if ($lewatHari === 1) {
+            $jamPulang->addDay();
+        }
+
+        return response()->json([
+            'message' => 'Jadwal ditemukan. Pengajuan dapat dilanjutkan.',
+            'lewat_hari' => $lewatHari,
             'kd_shift' => $shift->singkat,
             'nm_shift' => $shift->shift,
-            'berangkat' => Carbon::createFromFormat('Y-m-d H:i:s', $today . ' ' . $shift->berangkat, 'Asia/Jakarta')->format('Y-m-d H:i:s'),
-            'pulang' => Carbon::createFromFormat('Y-m-d H:i:s', $today . ' ' . $shift->pulang, 'Asia/Jakarta')->format('Y-m-d H:i:s'),
+            'berangkat' => $jamMasuk->format('Y-m-d H:i:s'),
+            'pulang' => $jamPulang->format('Y-m-d H:i:s'),
             'code' => 200,
-        ));
+        ]);
     }
 
-    function validatePulang($user) // KHUSUS MASUK SHIFT
+    function validatePulang($user)
     {
-        $now = Carbon::now();
-        $datenow = $now->isoFormat('YYYY-MM-DD');
-        $show = absensi::where('pegawai_id',$user)->where('jenis','1')->whereDate("ref_jam_pulang","=",$datenow)->orderBy("tgl_in","DESC")->first();
+        $now = Carbon::now('Asia/Jakarta');
 
-        $pulangmin = Carbon::parse($show->ref_jam_pulang);
-        $pulangmax = Carbon::parse($show->ref_jam_pulang)->addHour(2);
+        $show = absensi::query()
+            ->where('pegawai_id', $user)
+            ->where('jenis', 1)
+            ->whereDate('ref_jam_pulang', $now->toDateString())
+            ->whereNull('tgl_out')
+            ->whereNull('deleted_at')
+            ->orderByDesc('tgl_in')
+            ->first();
 
-        if ($now >= $pulangmin && $now <= $pulangmax) {
-            return Response::json(array(
+        if (!$show || !$show->ref_jam_pulang) {
+            return response()->json([
+                'message' => 'Data absensi masuk yang dapat dipulangkan tidak ditemukan.',
+                'code' => 400,
+            ]);
+        }
+
+        $pulangMin = Carbon::parse($show->ref_jam_pulang, 'Asia/Jakarta');
+        $pulangMax = $pulangMin->copy()->addHours(2);
+
+        if ($now->betweenIncluded($pulangMin, $pulangMax)) {
+            return response()->json([
                 'message' => 'Anda dapat melanjutkan proses Absen Pulang!',
                 'code' => 200,
-            ));
-        } else {
-            if ($now > $pulangmax) {
-                return Response::json(array(
-                    'message' => 'Batas Absen Pulang sudah terlewati! Absen Pulang Gagal!',
-                    'code' => 400,
-                ));
-            } else {
-                $harusnyaPulang = new Carbon($show->ref_jam_pulang); // ->isoFormat('YYYY-MM-DD H:mm:ss')
-                $pulang = new Carbon();
-                $diff = $pulang->diff($harusnyaPulang); // ->format('%H:%I:%S')
-                return Response::json(array(
-                    'message' => 'Anda belum dapat melakukan Absen Pulang sebelum jam pulang yang ditentukan!<br><b>'.$diff->h.' jam '.$diff->i.' menit '.$diff->s.' detik</b><br>menuju Jam Pulang',
-                    'code' => 400,
-                ));
-            }
+            ]);
         }
+
+        if ($now->greaterThan($pulangMax)) {
+            return response()->json([
+                'message' => 'Batas Absen Pulang sudah terlewati! Absen Pulang tidak dapat dilanjutkan.',
+                'code' => 400,
+            ]);
+        }
+
+        $diff = $now->diff($pulangMin);
+
+        return response()->json([
+            'message' => 'Anda belum dapat melakukan Absen Pulang sebelum jam pulang yang ditentukan. '
+                . $diff->h . ' jam '
+                . $diff->i . ' menit '
+                . $diff->s . ' detik menuju jam pulang.',
+            'code' => 400,
+        ]);
     }
 
     function executeBerangkat(Request $request)
@@ -442,12 +521,12 @@ class AbsenController extends Controller
                 'code' => 403,
             ));
         }
-        // if (preg_match('/Genymotion|Xposed|Magisk/i', $userAgent)) {
-        //     return Response::json(array(
-        //         'message' => 'Perangkat tidak valid untuk absensi',
-        //         'code' => 403,
-        //     ));
-        // }
+        if (preg_match('/Genymotion|Xposed|Magisk/i', $userAgent)) {
+            return Response::json(array(
+                'message' => 'Perangkat tidak valid untuk absensi',
+                'code' => 403,
+            ));
+        }
 
         $now = Carbon::now('Asia/Jakarta');
         // $datenow = $now->isoFormat('YYYY-MM-DD');
@@ -529,12 +608,12 @@ class AbsenController extends Controller
         // Deteksi user-agent mencurigakan
         $userAgent = $request->header('User-Agent');
 
-        if (!preg_match('/Mobile|Android|iPhone|iPad|iPod/i', $userAgent)) {
-            return Response::json(array(
-                'message' => 'Absensi hanya diperbolehkan menggunakan perangkat mobile (Android/IOS) !!',
-                'code' => 403,
-            ));
-        }
+        // if (!preg_match('/Mobile|Android|iPhone|iPad|iPod/i', $userAgent)) {
+        //     return Response::json(array(
+        //         'message' => 'Absensi hanya diperbolehkan menggunakan perangkat mobile (Android/IOS) !!',
+        //         'code' => 403,
+        //     ));
+        // }
         // if (preg_match('/Genymotion|Xposed|Magisk/i', $userAgent)) {
         //     return Response::json(array(
         //         'message' => 'Perangkat tidak valid untuk absensi',

@@ -30,4 +30,8 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
+    'play_integrity' => [
+        'project_number' => env('PLAY_PROJECT_NUMBER'),
+    ],
+
 ];

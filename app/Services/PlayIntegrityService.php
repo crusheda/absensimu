@@ -4,32 +4,81 @@ namespace App\Services;
 
 use Google\Client as GoogleClient;
 use Google_Service_Playintegrity;
+use Google_Service_Playintegrity_GooglePlayIntegrityV1DecodeIntegrityTokenRequest;
+use RuntimeException;
 
 class PlayIntegrityService
 {
-    protected $client;
-    protected $service;
+    protected ?GoogleClient $client = null;
 
-    public function __construct()
+    protected ?Google_Service_Playintegrity $service = null;
+
+    /**
+     * Inisialisasi Google Play Integrity hanya ketika diperlukan.
+     */
+    protected function initialize(): void
     {
-        $this->client = new GoogleClient();
-        $this->client->setAuthConfig(storage_path('app/keys/fcmabsensi-11e43a71d377.json'));
-        $this->client->addScope('https://www.googleapis.com/auth/playintegrity');
+        if ($this->service !== null) {
+            return;
+        }
 
-        $this->service = new Google_Service_Playintegrity($this->client);
+        $credentialsPath = storage_path(
+            'app/keys/fcmabsensi-11e43a71d377.json'
+        );
+
+        if (!is_file($credentialsPath)) {
+            throw new RuntimeException(
+                'File kredensial Google Play Integrity tidak ditemukan: '
+                . $credentialsPath
+            );
+        }
+
+        $projectNumber = config('services.play_integrity.project_number');
+
+        if (empty($projectNumber)) {
+            throw new RuntimeException(
+                'PLAY_PROJECT_NUMBER belum dikonfigurasi.'
+            );
+        }
+
+        $this->client = new GoogleClient();
+
+        $this->client->setAuthConfig($credentialsPath);
+
+        $this->client->addScope(
+            'https://www.googleapis.com/auth/playintegrity'
+        );
+
+        $this->service = new Google_Service_Playintegrity(
+            $this->client
+        );
     }
 
     /**
-     * Verifikasi Play Integrity token dari aplikasi
+     * Verifikasi Play Integrity token dari aplikasi.
      */
     public function verifyToken(string $token): array
     {
-        // request ke Play Integrity API
-        $requestBody = new \Google_Service_Playintegrity_GooglePlayIntegrityV1DecodeIntegrityTokenRequest();
+        if (trim($token) === '') {
+            throw new RuntimeException(
+                'Play Integrity token tidak boleh kosong.'
+            );
+        }
+
+        $this->initialize();
+
+        $requestBody =
+            new Google_Service_Playintegrity_GooglePlayIntegrityV1DecodeIntegrityTokenRequest();
+
         $requestBody->setIntegrityToken($token);
 
-        $response = $this->service->v1->decodeIntegrityToken('projects/' . env('PLAY_PROJECT_NUMBER'), $requestBody);
+        $projectNumber = config('services.play_integrity.project_number');
 
-        return $response->getTokenPayloadExternal(); // array info token
+        $response = $this->service->v1->decodeIntegrityToken(
+            'projects/' . $projectNumber,
+            $requestBody
+        );
+
+        return (array) $response->getTokenPayloadExternal();
     }
 }
