@@ -1,15 +1,33 @@
 (() => {
     'use strict';
 
+    // Menyimpan cleanup instance Absensi yang sedang aktif.
+    let activeAbsensiCleanup = null;
+
     function initializeAbsensi() {
 
         const root = document.getElementById('absensi-app');
 
-        if (!root || root.dataset.initialized === '1') {
+        if (!root) {
             return;
         }
 
+        // Jangan inisialisasi ulang instance yang memang masih aktif.
+        if (root.dataset.initialized === '1') {
+            return;
+        }
+
+        // Bersihkan instance sebelumnya jika Livewire mengembalikan DOM lain.
+        if (activeAbsensiCleanup) {
+            activeAbsensiCleanup();
+            activeAbsensiCleanup = null;
+        }
+
         root.dataset.initialized = '1';
+
+        // Semua listener halaman ini bisa dilepas saat navigasi Livewire.
+        const lifecycleController = new AbortController();
+        const lifecycleSignal = lifecycleController.signal;
 
         const $ = (selector) => root.querySelector(selector);
 
@@ -717,8 +735,7 @@
                 updateAbsensiStatus();
             }
         }
-
-        /**
+                /**
          * Menunggu sampai elemen video benar-benar menerima frame.
          * Penting untuk kompatibilitas Safari dan iOS PWA.
          */
@@ -1346,22 +1363,33 @@
                 updateSubmitState();
             }
         }
-
+                // Event listener untuk pilihan jenis absensi.
         root.querySelectorAll('[data-mode]').forEach((button) => {
             button.addEventListener('click', () => {
                 updateMode(button.dataset.mode);
-            });
+            }, { signal: lifecycleSignal });
         });
 
-        $('#btn-camera-start').addEventListener('click', startCamera);
-        $('#btn-camera-switch').addEventListener('click', switchCamera);
+        // Tombol kamera.
+        $('#btn-camera-start').addEventListener('click', startCamera, {
+            signal: lifecycleSignal
+        });
+
+        $('#btn-camera-switch').addEventListener('click', switchCamera, {
+            signal: lifecycleSignal
+        });
 
         $('#btn-camera-mirror').addEventListener('click', () => {
             state.mirror = !state.mirror;
             applyMirror();
+        }, { signal: lifecycleSignal });
+
+        // Tombol submit absensi.
+        $('#btn-submit').addEventListener('click', submitAttendance, {
+            signal: lifecycleSignal
         });
 
-        $('#btn-submit').addEventListener('click', submitAttendance);
+        // Tombol perbarui GPS dan status server.
         $('#btn-refresh').addEventListener('click', () => {
             state.initFailed = false;
             state.initLoaded = false;
@@ -1371,41 +1399,141 @@
             } else {
                 startGps();
             }
-        });
+        }, { signal: lifecycleSignal });
 
+        // Penghitung karakter keterangan.
         $('#absensi-keterangan').addEventListener('input', (event) => {
             $('#keterangan-counter').textContent =
                 `${event.target.value.length} / 1000 karakter`;
-        });
+        }, { signal: lifecycleSignal });
 
+        // Jalankan jam.
         updateClock();
-        window.setInterval(updateClock, 1000);
+        const clockInterval = window.setInterval(updateClock, 1000);
 
+        // Inisialisasi mode awal.
         updateMode('berangkat');
+
+        // Mulai GPS dan pemeriksaan status absensi.
         startGps();
         updateAbsensiStatus();
 
         // Tidak otomatis menyalakan kamera sebelum pengguna memberi izin.
-        window.addEventListener('pagehide', stopCamera, { once: true });
-        captureButton.addEventListener('click', takePhoto);
-        retakeButton.addEventListener('click', retakePhoto);
+        captureButton.addEventListener('click', takePhoto, {
+            signal: lifecycleSignal
+        });
 
+        retakeButton.addEventListener('click', retakePhoto, {
+            signal: lifecycleSignal
+        });
+
+        // Inisialisasi peta.
         initializeMap();
 
-        window.addEventListener('pagehide', () => {
-            stopCamera();
-
-            if (state.watchId !== null) {
-                navigator.geolocation.clearWatch(state.watchId);
+        /**
+         * Recovery preview kamera ketika aplikasi kembali terlihat.
+         * Penting untuk Safari dan iOS Home Screen PWA.
+         */
+        const handleVisibilityChange = async () => {
+            if (
+                document.visibilityState !== 'visible' ||
+                !state.cameraReady ||
+                !state.stream
+            ) {
+                return;
             }
 
+            const track = state.stream.getVideoTracks()[0];
+
+            if (!track || track.readyState !== 'live') {
+                return;
+            }
+
+            // Periksa apakah preview masih menghasilkan frame.
+            if (
+                video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA ||
+                video.videoWidth === 0 ||
+                video.videoHeight === 0
+            ) {
+                try {
+                    await attachCameraStream(state.stream);
+                    applyMirror();
+
+                    console.info('Preview kamera berhasil dipulihkan.');
+                } catch (error) {
+                    console.error('Recovery preview kamera gagal:', error);
+
+                    cameraStatus.textContent = 'Preview terganggu';
+                    cameraDescription.textContent =
+                        'Aktifkan ulang kamera untuk melanjutkan.';
+
+                    updateSubmitState();
+                }
+            }
+        };
+
+        document.addEventListener('visibilitychange', handleVisibilityChange, {
+            signal: lifecycleSignal
+        });
+
+        // Fallback untuk perpindahan halaman browser biasa / PWA.
+        const handlePageHide = () => {
+            if (activeAbsensiCleanup) {
+                activeAbsensiCleanup();
+                activeAbsensiCleanup = null;
+            }
+        };
+
+        window.addEventListener('pagehide', handlePageHide, { once: true });
+
+        /**
+         * Cleanup dipanggil setiap kali meninggalkan halaman Absensi,
+         * termasuk navigasi wire:navigate dan pagehide browser.
+         */
+        activeAbsensiCleanup = () => {
+            // Hapus seluruh event listener yang terikat lifecycle ini.
+            lifecycleController.abort();
+
+            // Hapus listener pagehide milik instance ini.
+            window.removeEventListener('pagehide', handlePageHide);
+
+            // Hentikan interval jam.
+            window.clearInterval(clockInterval);
+
+            // Hentikan GPS watcher.
+            if (state.watchId !== null && navigator.geolocation) {
+                navigator.geolocation.clearWatch(state.watchId);
+                state.watchId = null;
+            }
+
+            // Hentikan seluruh track kamera.
+            if (state.stream) {
+                state.stream.getTracks().forEach((track) => track.stop());
+                state.stream = null;
+            }
+
+            // Lepaskan stream dari elemen video.
+            video.pause();
+            video.srcObject = null;
+            state.cameraReady = false;
+
+            // Hapus instance Leaflet.
             if (state.map) {
                 state.map.remove();
                 state.map = null;
             }
-        }, { once: true });
 
-        }
+            // Penting untuk DOM snapshot/cache Livewire:
+            // saat halaman dibuka lagi, ia harus diinisialisasi ulang.
+            if (root.dataset.initialized === '1') {
+                root.dataset.initialized = '0';
+            }
+        };
+    }
+
+    // --------------------------------------------------
+    // INITIAL LOAD
+    // --------------------------------------------------
 
     // Halaman pertama kali dibuka.
     if (document.readyState === 'loading') {
@@ -1416,45 +1544,19 @@
         initializeAbsensi();
     }
 
-    // Navigasi Livewire wire:navigate.
-    document.addEventListener('livewire:navigated', initializeAbsensi);
+    // --------------------------------------------------
+    // LIVEWIRE NAVIGATION LIFECYCLE
+    // --------------------------------------------------
 
-    document.addEventListener('visibilitychange', async () => {
-        if (
-            document.visibilityState !== 'visible' ||
-            !state.cameraReady ||
-            !state.stream
-        ) {
-            return;
-        }
-
-        const track = state.stream.getVideoTracks()[0];
-
-        if (!track || track.readyState !== 'live') {
-            return;
-        }
-
-        // Periksa apakah preview masih menghasilkan frame.
-        if (
-            video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA ||
-            video.videoWidth === 0 ||
-            video.videoHeight === 0
-        ) {
-            try {
-                await attachCameraStream(state.stream);
-                applyMirror();
-
-                console.info('Preview kamera berhasil dipulihkan.');
-            } catch (error) {
-                console.error('Recovery preview kamera gagal:', error);
-
-                cameraStatus.textContent = 'Preview terganggu';
-                cameraDescription.textContent =
-                    'Aktifkan ulang kamera untuk melanjutkan.';
-
-                updateSubmitState();
-            }
+    // Bersihkan instance SEBELUM Livewire mengganti / menyimpan DOM halaman.
+    document.addEventListener('livewire:navigating', () => {
+        if (activeAbsensiCleanup) {
+            activeAbsensiCleanup();
+            activeAbsensiCleanup = null;
         }
     });
+
+    // Jalankan ulang setiap kali navigasi Livewire selesai.
+    document.addEventListener('livewire:navigated', initializeAbsensi);
 
 })();

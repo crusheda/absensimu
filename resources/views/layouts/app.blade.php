@@ -59,6 +59,7 @@
 
     {{-- E-Absensi Per Page CSS --}}
     <link rel="stylesheet" href="{{ asset('livewire/css/pages/rekap.css') }}">
+    <link rel="stylesheet" href="{{ asset('livewire/css/pages/absensi.css') }}">
 
     @livewireStyles
     @stack('styles')
@@ -354,9 +355,17 @@
     });
 </script>
 @livewireScripts
+<script src="{{ asset('livewire/js/pull-to-refresh.js') }}?v={{ filemtime(public_path('livewire/js/pull-to-refresh.js')) }}"></script>
 
 <script src="{{ asset('livewire/js/pwa.js') }}"></script>
 <script src="{{ asset('livewire/js/splash.js') }}"></script>
+
+{{-- Leaflet harus tersedia sebelum absensi.js --}}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+{{-- Cache busting agar versi JS terbaru dimuat --}}
+<script src="{{ asset('livewire/js/pages/absensi.js') }}?v={{ filemtime(public_path('livewire/js/pages/absensi.js')) }}"></script>
+
 <script src="{{ asset('livewire/js/pages/setting.js') }}"></script>
 
 @stack('scripts')
