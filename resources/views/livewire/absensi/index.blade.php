@@ -234,5 +234,5 @@
 
 @push('scripts')
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-    <script src="{{ asset('livewire/js/pages/absensi.js') }}" defer></script>
+    <script src="{{ asset('livewire/js/pages/absensi.js') }}"></script>
 @endpush

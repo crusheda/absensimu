@@ -15,7 +15,7 @@
 
         <div class="welcome-profile">
             <img
-                src="{{ $photoUrl }}"
+                src="{{ $photoUrl ?? asset('images/user.png') }}"
                 alt="Foto profil"
                 class="welcome-avatar"
             >
@@ -286,7 +286,7 @@
                 <i class="bi bi-arrow-up-right quick-arrow"></i>
             </a>
 
-            <a href="{{ url('/absensi') }}" class="quick-link-card">
+            <a href="{{ route('absensi.index') }}" wire:navigate class="quick-link-card">
                 <span class="quick-link-icon quick-green">
                     <i class="bi bi-geo-alt"></i>
                 </span>
@@ -299,7 +299,7 @@
                 <i class="bi bi-arrow-up-right quick-arrow"></i>
             </a>
 
-            <a href="{{ url('/setting') }}" class="quick-link-card">
+            <a href="{{ route('setting.index') }}" wire:navigate class="quick-link-card">
                 <span class="quick-link-icon quick-orange">
                     <i class="bi bi-gear"></i>
                 </span>

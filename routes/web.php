@@ -20,14 +20,19 @@ use App\Livewire\Rekap;
 use App\Livewire\RekapDetail;
 use App\Models\absensi as AbsensiModel;
 use App\Livewire\Setting;
+use App\Livewire\Login;
 
 use App\Http\Controllers\Absensi\WebAbsenController;
+use App\Http\Controllers\Auth\LogoutController;
 
 /*
 |--------------------------------------------------------------------------
 | E-ABSENSI VERSI 3
 |--------------------------------------------------------------------------
 */
+Route::middleware('guest')->group(function () {
+    Route::get('/login', Login::class)->name('login');
+});
 Route::group(['middleware' => ['auth']], function () {
     Route::get('/dashboard', Dashboard::class)->middleware('auth')->name('dashboard.index');
     Route::get('/jadwal', Jadwal::class)->name('jadwal.index');
@@ -94,6 +99,10 @@ Route::group(['middleware' => ['auth']], function () {
     Route::get('/setting', Setting::class)->name('setting.index');
 });
 
+Route::post('/logout', LogoutController::class)
+    ->middleware('auth')
+    ->name('logout');
+
 // Route::get('/demo', function () {
 //     return view('pages.index');
 // });
@@ -103,9 +112,9 @@ Route::group(['middleware' => ['auth']], function () {
 | E-ABSENSI VERSI OLD
 |--------------------------------------------------------------------------
 */
-Auth::routes(['register' => false]);
+// Auth::routes(['register' => false]);
 
-Route::get('/signin', [App\Http\Controllers\Auth\AuthController::class, 'index'])->name('auth.signin');
+// Route::get('/signin', [App\Http\Controllers\Auth\AuthController::class, 'index'])->name('auth.signin');
 
 // Route::group(['middleware' => ['auth']], function () {
 //     Route::get('/', [App\Http\Controllers\DashboardController::class, 'index'])->name('dashboard');

@@ -1791,3 +1791,34 @@ html.eabsensi-initial-load #appSplash {
         transition: none !important;
     }
 }
+
+
+/* =========================================================
+   THEME TRANSITION
+   Hanya aktif saat pengguna mengganti tema secara manual.
+========================================================= */
+
+html.theme-transition,
+html.theme-transition body,
+html.theme-transition * {
+    transition-property:
+        background-color,
+        color,
+        border-color,
+        box-shadow,
+        fill,
+        stroke !important;
+
+    transition-duration: 200ms !important;
+    transition-timing-function: ease-in-out !important;
+}
+
+/* Jangan memaksakan animasi bagi pengguna yang
+   mengaktifkan preferensi reduced motion. */
+@media (prefers-reduced-motion: reduce) {
+    html.theme-transition,
+    html.theme-transition body,
+    html.theme-transition * {
+        transition-duration: 0ms !important;
+    }
+}

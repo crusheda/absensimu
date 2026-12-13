@@ -17,13 +17,17 @@
     {{-- INFORMASI PENGGUNA --}}
     <section class="setting-profile-card">
         <div class="setting-avatar">
-            {{ strtoupper(substr($user->name ?? 'U', 0, 1)) }}
+            <img
+                src="{{ $photoUrl }}"
+                alt="Foto profil"
+                class="welcome-avatar"
+            >
         </div>
 
         <div class="setting-profile-info">
             <strong>{{ $user->name }}</strong>
             <span>{{ $user->email ?? '-' }}</span>
-            <small>Pengguna E-Absensi</small>
+            {{-- <small>Pengguna E-Absensi</small> --}}
         </div>
 
         <div class="setting-profile-status">
@@ -173,28 +177,37 @@
     </section>
 
     <div class="setting-logout-card">
-    <div class="setting-logout-info">
-        <div class="setting-logout-symbol">
-            <i class="bi bi-box-arrow-right"></i>
+
+        <div class="setting-logout-info">
+            <div class="setting-logout-symbol">
+                <i class="bi bi-box-arrow-right"></i>
+            </div>
+
+            <div>
+                <strong>Keluar dari Akun</strong>
+                <span>
+                    Akhiri sesi dan keluar dari aplikasi E-Absensi.
+                </span>
+            </div>
         </div>
 
-        <div>
-            <strong>Keluar dari Akun</strong>
-            <span>
-                Akhiri sesi dan keluar dari aplikasi E-Absensi.
-            </span>
-        </div>
+        <form
+            id="settingLogoutForm"
+            method="POST"
+            action="{{ route('logout') }}"
+        >
+            @csrf
+
+            <button
+                type="submit"
+                class="setting-logout-button"
+            >
+                <i class="bi bi-box-arrow-right"></i>
+                <span>Logout</span>
+            </button>
+        </form>
+
     </div>
-
-    <button
-        type="submit"
-        form="settingLogoutForm"
-        class="setting-logout-button"
-    >
-        <i class="bi bi-box-arrow-right"></i>
-        <span>Logout</span>
-    </button>
-</div>
 
 </div>
 

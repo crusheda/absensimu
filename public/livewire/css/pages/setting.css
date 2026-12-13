@@ -19,8 +19,8 @@
 }
 
 .setting-avatar {
-    width: 58px;
-    height: 58px;
+    /* width: 58px;
+    height: 58px; */
     flex-shrink: 0;
     display: grid;
     place-items: center;
@@ -408,3 +408,59 @@
     }
 }
 
+
+/* =========================================================
+   SETTING LOGOUT BUTTON FIX
+========================================================= */
+
+.setting-logout-card {
+    position: relative;
+    isolation: isolate;
+}
+
+.setting-logout-card form {
+    position: relative;
+    z-index: 2;
+    margin: 0;
+    flex-shrink: 0;
+}
+
+.setting-logout-button {
+    position: relative;
+    z-index: 3;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    cursor: pointer;
+    pointer-events: auto;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.setting-logout-button:disabled {
+    cursor: not-allowed;
+    opacity: .6;
+}
+
+
+/* =========================================================
+   PWA INSTALL HELP — VISIBILITY FIX
+========================================================= */
+
+/* Pastikan atribut hidden selalu dipatuhi browser. */
+.setting-install-help[hidden],
+#pwaInstallButton[hidden] {
+    display: none !important;
+}
+
+.setting-install-help:not([hidden]) {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+}
+
+.setting-install-help:not([hidden]) i {
+    flex: 0 0 auto;
+    margin-top: 2px;
+}

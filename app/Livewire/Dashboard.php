@@ -344,7 +344,6 @@ class Dashboard extends Component
         return view('livewire.dashboard.index')
             ->layout('layouts.app', [
                 'title' => 'Dashboard',
-                'photoUrl' => $this->photoUrl,
             ]);
     }
 }

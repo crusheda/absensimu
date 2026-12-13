@@ -22,12 +22,10 @@ class LoginController extends Controller
 
     use AuthenticatesUsers;
 
-    public function showLoginForm()
-    {
-        // return view('pages.auth.login');
-        return redirect()->route('auth.signin');
-        // return redirect()->route('login');
-    }
+    // public function showLoginForm()
+    // {
+    //     return redirect()->route('login');
+    // }
 
     /**
      * Where to redirect users after login.

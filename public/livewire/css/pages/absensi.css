@@ -1,13 +1,30 @@
+
 .absensi-page {
-    --absensi-primary: var(--primary, #2563eb);
+    /* Mengikuti token tema global yang digunakan halaman Rekap */
+    --absensi-primary: var(--primary, #536dfe);
     --absensi-surface: var(--surface, #ffffff);
-    --absensi-text: var(--text, #172033);
-    --absensi-muted: var(--text-muted, #7b8496);
-    --absensi-border: var(--border, rgba(120, 130, 150, .18));
+    --absensi-text: var(--text-primary, #172033);
+    --absensi-muted: var(--text-secondary, #667085);
+    --absensi-subtle: var(--text-muted, #98a2b3);
+    --absensi-border: var(--border-color, rgba(120, 130, 150, .18));
+    --absensi-glass-border: var(--glass-border, var(--border-color, rgba(120, 130, 150, .18)));
+    --absensi-glass-blur: var(--glass-blur, blur(14px));
+    --absensi-shadow: var(--shadow-soft, 0 8px 28px rgba(20, 30, 50, .045));
+    --absensi-shadow-card: var(--shadow-card, 0 12px 32px rgba(20, 30, 50, .07));
+    --absensi-primary-soft: var(--primary-soft, color-mix(in srgb, var(--absensi-primary) 10%, transparent));
+    --absensi-success: var(--success, #16a34a);
+    --absensi-danger: var(--danger, #dc5656);
+    --absensi-warning: var(--warning, #c1841d);
+    --absensi-info: var(--info, #269ed8);
     --absensi-radius: 18px;
+
     color: var(--absensi-text);
     padding-bottom: 32px;
 }
+
+/* =========================================================
+   PAGE HEADER
+========================================================= */
 
 .absensi-heading {
     display: flex;
@@ -28,6 +45,7 @@
 
 .absensi-heading h2 {
     margin: 0;
+    color: var(--absensi-text);
     font-size: clamp(22px, 4vw, 29px);
     font-weight: 800;
     letter-spacing: -.6px;
@@ -42,13 +60,19 @@
 .absensi-live-clock {
     flex: 0 0 auto;
     padding: 10px 14px;
+    color: var(--absensi-text);
     border: 1px solid var(--absensi-border);
     border-radius: 12px;
     background: var(--absensi-surface);
+    box-shadow: var(--absensi-shadow);
     font-size: 17px;
     font-weight: 800;
     font-variant-numeric: tabular-nums;
 }
+
+/* =========================================================
+   STATUS CARDS
+========================================================= */
 
 .absensi-status-grid {
     display: grid;
@@ -63,9 +87,12 @@
     gap: 13px;
     min-width: 0;
     padding: 16px;
-    border: 1px solid var(--absensi-border);
+    border: 1px solid var(--absensi-glass-border);
     border-radius: var(--absensi-radius);
     background: var(--absensi-surface);
+    backdrop-filter: var(--absensi-glass-blur);
+    -webkit-backdrop-filter: var(--absensi-glass-blur);
+    box-shadow: var(--absensi-shadow);
 }
 
 .absensi-status-icon {
@@ -75,7 +102,7 @@
     height: 42px;
     place-items: center;
     border-radius: 13px;
-    background: color-mix(in srgb, var(--absensi-primary) 12%, transparent);
+    background: var(--absensi-primary-soft);
     color: var(--absensi-primary);
     font-size: 20px;
 }
@@ -95,6 +122,7 @@
 
 .absensi-status-content strong {
     overflow: hidden;
+    color: var(--absensi-text);
     font-size: 13px;
     font-weight: 800;
     text-overflow: ellipsis;
@@ -102,10 +130,14 @@
 }
 
 .absensi-status-content small {
-    color: var(--absensi-muted);
+    color: var(--absensi-subtle);
     font-size: 10px;
     line-height: 1.4;
 }
+
+/* =========================================================
+   MAIN LAYOUT
+========================================================= */
 
 .absensi-main-grid {
     display: grid;
@@ -117,10 +149,12 @@
 .absensi-panel {
     min-width: 0;
     padding: 20px;
-    border: 1px solid var(--absensi-border);
+    border: 1px solid var(--absensi-glass-border);
     border-radius: var(--absensi-radius);
     background: var(--absensi-surface);
-    box-shadow: 0 8px 28px rgba(20, 30, 50, .045);
+    backdrop-filter: var(--absensi-glass-blur);
+    -webkit-backdrop-filter: var(--absensi-glass-blur);
+    box-shadow: var(--absensi-shadow-card);
 }
 
 .absensi-panel-heading {
@@ -133,6 +167,7 @@
 
 .absensi-panel-heading h3 {
     margin: 0;
+    color: var(--absensi-text);
     font-size: 16px;
     font-weight: 800;
 }
@@ -143,14 +178,18 @@
     font-size: 12px;
 }
 
+/* =========================================================
+   LIVE INDICATOR
+========================================================= */
+
 .absensi-live-indicator {
     display: inline-flex;
     align-items: center;
     gap: 7px;
     padding: 5px 9px;
     border-radius: 20px;
-    background: rgba(34, 197, 94, .10);
-    color: #16a34a;
+    background: var(--success-soft, rgba(34, 197, 94, .10));
+    color: var(--absensi-success);
     font-size: 10px;
     font-weight: 800;
 }
@@ -159,15 +198,20 @@
     width: 7px;
     height: 7px;
     border-radius: 50%;
-    background: #22c55e;
+    background: var(--absensi-success);
     box-shadow: 0 0 0 4px rgba(34, 197, 94, .12);
 }
+
+/* =========================================================
+   CAMERA
+========================================================= */
 
 .absensi-camera-frame {
     position: relative;
     overflow: hidden;
     width: 100%;
     aspect-ratio: 4 / 3;
+    border: 1px solid rgba(255, 255, 255, .08);
     border-radius: 16px;
     background: #101827;
 }
@@ -179,7 +223,6 @@
     object-fit: cover;
     transition: transform .2s ease;
 }
-
 
 .absensi-face-guide {
     position: absolute;
@@ -242,6 +285,10 @@
     font-size: 11px;
 }
 
+/* =========================================================
+   CAMERA ACTIONS
+========================================================= */
+
 .absensi-camera-actions {
     display: flex;
     flex-wrap: wrap;
@@ -281,9 +328,18 @@
     color: var(--absensi-text);
 }
 
+.absensi-btn-secondary:hover {
+    border-color: var(--absensi-primary);
+    background: var(--absensi-primary-soft);
+}
+
 .absensi-btn-primary {
     background: var(--absensi-primary);
     color: #fff;
+}
+
+.absensi-btn-primary:hover {
+    filter: brightness(1.06);
 }
 
 .absensi-btn-ghost {
@@ -291,6 +347,10 @@
     margin-top: 9px;
     background: transparent;
     color: var(--absensi-muted);
+}
+
+.absensi-btn-ghost:hover {
+    color: var(--absensi-primary);
 }
 
 .absensi-camera-note {
@@ -302,6 +362,10 @@
     font-size: 11px;
     line-height: 1.5;
 }
+
+/* =========================================================
+   ABSENSI MODE
+========================================================= */
 
 .absensi-mode-grid {
     display: grid;
@@ -327,11 +391,13 @@
 
 .absensi-mode:hover {
     transform: translateY(-1px);
+    border-color: var(--absensi-primary);
+    background: var(--absensi-primary-soft);
 }
 
 .absensi-mode.active {
     border-color: var(--absensi-primary);
-    background: color-mix(in srgb, var(--absensi-primary) 9%, transparent);
+    background: var(--absensi-primary-soft);
 }
 
 .absensi-mode > i {
@@ -340,6 +406,7 @@
 }
 
 .absensi-mode > span {
+    color: var(--absensi-text);
     font-size: 13px;
     font-weight: 800;
 }
@@ -348,6 +415,10 @@
     color: var(--absensi-muted);
     font-size: 10px;
 }
+
+/* =========================================================
+   KETERANGAN
+========================================================= */
 
 .absensi-keterangan-wrap {
     margin-top: 18px;
@@ -360,12 +431,13 @@
 .absensi-keterangan-wrap label {
     display: block;
     margin-bottom: 7px;
+    color: var(--absensi-text);
     font-size: 12px;
     font-weight: 800;
 }
 
 .absensi-keterangan-wrap label span {
-    color: #dc5656;
+    color: var(--absensi-danger);
     font-size: 10px;
     font-weight: 600;
 }
@@ -376,25 +448,31 @@
     padding: 12px;
     border: 1px solid var(--absensi-border);
     border-radius: 11px;
-    background: transparent;
+    background: var(--absensi-surface);
     color: var(--absensi-text);
     font: inherit;
     font-size: 12px;
     resize: vertical;
+    transition: border-color .2s ease, box-shadow .2s ease;
 }
 
 .absensi-keterangan-wrap textarea:focus {
     border-color: var(--absensi-primary);
-    outline: 2px solid color-mix(in srgb, var(--absensi-primary) 15%, transparent);
+    outline: none;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--absensi-primary) 15%, transparent);
 }
 
 .absensi-keterangan-wrap > small {
     display: block;
     margin-top: 5px;
-    color: var(--absensi-muted);
+    color: var(--absensi-subtle);
     font-size: 10px;
     text-align: right;
 }
+
+/* =========================================================
+   SELECTED INFO
+========================================================= */
 
 .absensi-selected-info {
     display: flex;
@@ -402,8 +480,9 @@
     gap: 9px;
     margin: 17px 0;
     padding: 12px;
+    border: 1px solid color-mix(in srgb, var(--absensi-primary) 12%, transparent);
     border-radius: 11px;
-    background: color-mix(in srgb, var(--absensi-primary) 8%, transparent);
+    background: var(--absensi-primary-soft);
     color: var(--absensi-muted);
     font-size: 11px;
     line-height: 1.5;
@@ -421,6 +500,10 @@
     font-size: 13px;
 }
 
+/* =========================================================
+   FEEDBACK
+========================================================= */
+
 .absensi-feedback {
     margin-top: 13px;
     padding: 12px 14px;
@@ -435,26 +518,32 @@
 }
 
 .absensi-feedback.is-success {
-    border-color: rgba(22, 163, 74, .25);
-    background: rgba(22, 163, 74, .09);
-    color: #16a34a;
+    border-color: var(--success-soft, rgba(22, 163, 74, .25));
+    background: var(--success-soft, rgba(22, 163, 74, .09));
+    color: var(--absensi-success);
 }
 
 .absensi-feedback.is-error {
-    border-color: rgba(220, 70, 70, .25);
-    background: rgba(220, 70, 70, .09);
-    color: #dc5656;
+    border-color: var(--danger-soft, rgba(220, 70, 70, .25));
+    background: var(--danger-soft, rgba(220, 70, 70, .09));
+    color: var(--absensi-danger);
 }
 
 .absensi-feedback.is-warning {
-    border-color: rgba(217, 145, 30, .25);
-    background: rgba(217, 145, 30, .09);
-    color: #c1841d;
+    border-color: var(--warning-soft, rgba(217, 145, 30, .25));
+    background: var(--warning-soft, rgba(217, 145, 30, .09));
+    color: var(--absensi-warning);
 }
 
 .absensi-feedback.is-info {
-    background: color-mix(in srgb, var(--absensi-primary) 8%, transparent);
+    border-color: var(--primary-soft, transparent);
+    background: var(--absensi-primary-soft);
+    color: var(--absensi-primary);
 }
+
+/* =========================================================
+   SECURITY NOTE
+========================================================= */
 
 .absensi-security-note {
     display: flex;
@@ -462,17 +551,22 @@
     gap: 12px;
     margin-top: 18px;
     padding: 15px 17px;
-    border: 1px solid var(--absensi-border);
+    border: 1px solid var(--absensi-glass-border);
     border-radius: 14px;
     background: var(--absensi-surface);
+    backdrop-filter: var(--absensi-glass-blur);
+    -webkit-backdrop-filter: var(--absensi-glass-blur);
+    box-shadow: var(--absensi-shadow);
 }
 
 .absensi-security-note > i {
-    color: #16a34a;
+    flex: 0 0 auto;
+    color: var(--absensi-success);
     font-size: 22px;
 }
 
 .absensi-security-note strong {
+    color: var(--absensi-text);
     font-size: 12px;
     font-weight: 800;
 }
@@ -483,6 +577,234 @@
     font-size: 11px;
     line-height: 1.5;
 }
+
+/* =========================================================
+   LIVE GPS MAP
+========================================================= */
+
+.absensi-map-panel {
+    overflow: hidden;
+    margin-bottom: 18px;
+    border: 1px solid var(--absensi-glass-border);
+    border-radius: var(--absensi-radius);
+    background: var(--absensi-surface);
+    backdrop-filter: var(--absensi-glass-blur);
+    -webkit-backdrop-filter: var(--absensi-glass-blur);
+    box-shadow: var(--absensi-shadow-card);
+}
+
+.absensi-map-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 17px 19px;
+}
+
+.absensi-map-heading h3 {
+    margin: 0;
+    color: var(--absensi-text);
+    font-size: 15px;
+    font-weight: 800;
+}
+
+.absensi-map-heading h3 i {
+    margin-right: 5px;
+    color: var(--absensi-primary);
+}
+
+.absensi-map-heading p {
+    margin: 5px 0 0;
+    color: var(--absensi-muted);
+    font-size: 11px;
+}
+
+.absensi-map-live {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    white-space: nowrap;
+    color: var(--absensi-success);
+    font-size: 10px;
+    font-weight: 800;
+}
+
+.absensi-map-live span {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--absensi-success);
+    box-shadow: 0 0 0 4px rgba(34, 197, 94, .12);
+}
+
+#absensi-map {
+    z-index: 1;
+    width: 100%;
+    height: 330px;
+    background: var(--absensi-surface);
+}
+
+.absensi-map-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 15px;
+    padding: 12px 17px;
+    border-top: 1px solid var(--absensi-border);
+    color: var(--absensi-muted);
+    font-size: 10px;
+}
+
+.absensi-map-legend span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.absensi-map-dot {
+    display: inline-block;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+}
+
+.absensi-map-dot.user {
+    background: var(--absensi-primary);
+}
+
+.absensi-map-dot.hospital {
+    background: var(--absensi-danger);
+}
+
+.absensi-map-circle {
+    width: 11px;
+    height: 11px;
+    border: 2px solid var(--absensi-danger);
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--absensi-danger) 12%, transparent);
+}
+
+/* =========================================================
+   PHOTO CAPTURE AND PREVIEW
+========================================================= */
+
+.absensi-camera-frame #absensi-photo-preview {
+    position: absolute;
+    z-index: 3;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.absensi-camera-frame #absensi-photo-preview[hidden] {
+    display: none;
+}
+
+.absensi-camera-frame.is-captured video,
+.absensi-camera-frame.is-captured .absensi-face-guide {
+    visibility: hidden;
+}
+
+.absensi-capture-actions {
+    display: flex;
+    gap: 9px;
+    margin-top: 13px;
+}
+
+.absensi-capture-actions .absensi-btn {
+    flex: 1;
+}
+
+.absensi-photo-status {
+    margin-top: 8px;
+    color: var(--absensi-muted);
+    font-size: 11px;
+    text-align: center;
+}
+
+.absensi-photo-status.is-ready {
+    color: var(--absensi-success);
+    font-weight: 700;
+}
+
+/* =========================================================
+   USER GPS MARKER
+========================================================= */
+
+.absensi-user-marker {
+    position: relative;
+    border: 0;
+    background: transparent;
+}
+
+.absensi-user-marker-pulse {
+    position: absolute;
+    inset: 0;
+    border: 2px solid color-mix(in srgb, var(--absensi-primary) 35%, transparent);
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--absensi-primary) 18%, transparent);
+    animation: absensi-gps-pulse 1.8s infinite;
+}
+
+.absensi-user-marker-dot {
+    position: absolute;
+    top: 7px;
+    left: 7px;
+    width: 12px;
+    height: 12px;
+    border: 2px solid #fff;
+    border-radius: 50%;
+    background: var(--absensi-primary);
+    box-shadow: 0 1px 5px rgba(0, 0, 0, .35);
+}
+
+@keyframes absensi-gps-pulse {
+    0% {
+        transform: scale(.8);
+        opacity: .9;
+    }
+
+    100% {
+        transform: scale(2.2);
+        opacity: 0;
+    }
+}
+
+/* =========================================================
+   THEME ADAPTATION
+   Warna utama mengikuti token global light/dark.
+========================================================= */
+
+html[data-theme="dark"] .absensi-page {
+    color: var(--text-primary);
+}
+
+html[data-theme="dark"] .absensi-status-card,
+html[data-theme="dark"] .absensi-panel,
+html[data-theme="dark"] .absensi-map-panel,
+html[data-theme="dark"] .absensi-security-note {
+    border-color: var(--glass-border, var(--border-color));
+    background: var(--surface);
+}
+
+html[data-theme="dark"] .absensi-live-clock,
+html[data-theme="dark"] .absensi-mode,
+html[data-theme="dark"] .absensi-keterangan-wrap textarea {
+    color: var(--text-primary);
+}
+
+html[data-theme="dark"] .absensi-mode:hover {
+    background: color-mix(in srgb, var(--primary) 7%, transparent);
+}
+
+html[data-theme="dark"] .absensi-map-legend {
+    border-top-color: var(--border-color);
+}
+
+/* =========================================================
+   RESPONSIVE
+========================================================= */
 
 @media (max-width: 900px) {
     .absensi-main-grid {
@@ -556,154 +878,6 @@
     }
 }
 
-
-/* =========================================================
-   LIVE GPS MAP
-========================================================= */
-
-.absensi-map-panel {
-    overflow: hidden;
-    margin-bottom: 18px;
-    border: 1px solid var(--absensi-border);
-    border-radius: var(--absensi-radius);
-    background: var(--absensi-surface);
-    box-shadow: 0 8px 28px rgba(20, 30, 50, .045);
-}
-
-.absensi-map-heading {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 17px 19px;
-}
-
-.absensi-map-heading h3 {
-    margin: 0;
-    font-size: 15px;
-    font-weight: 800;
-}
-
-.absensi-map-heading h3 i {
-    margin-right: 5px;
-    color: var(--absensi-primary);
-}
-
-.absensi-map-heading p {
-    margin: 5px 0 0;
-    color: var(--absensi-muted);
-    font-size: 11px;
-}
-
-.absensi-map-live {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    white-space: nowrap;
-    color: #16a34a;
-    font-size: 10px;
-    font-weight: 800;
-}
-
-.absensi-map-live span {
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: #22c55e;
-    box-shadow: 0 0 0 4px rgba(34, 197, 94, .12);
-}
-
-#absensi-map {
-    z-index: 1;
-    width: 100%;
-    height: 330px;
-    background: #e8edf2;
-}
-
-.absensi-map-legend {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 15px;
-    padding: 12px 17px;
-    border-top: 1px solid var(--absensi-border);
-    color: var(--absensi-muted);
-    font-size: 10px;
-}
-
-.absensi-map-legend span {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-}
-
-.absensi-map-dot {
-    display: inline-block;
-    width: 9px;
-    height: 9px;
-    border-radius: 50%;
-}
-
-.absensi-map-dot.user {
-    background: #2563eb;
-}
-
-.absensi-map-dot.hospital {
-    background: #dc2626;
-}
-
-.absensi-map-circle {
-    width: 11px;
-    height: 11px;
-    border: 2px solid #dc2626;
-    border-radius: 50%;
-    background: rgba(220, 38, 38, .12);
-}
-
-/* =========================================================
-   PHOTO CAPTURE AND PREVIEW
-========================================================= */
-
-.absensi-camera-frame #absensi-photo-preview {
-    position: absolute;
-    z-index: 3;
-    inset: 0;
-    display: block;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-}
-
-.absensi-camera-frame #absensi-photo-preview[hidden] {
-    display: none;
-}
-
-.absensi-camera-frame.is-captured video,
-.absensi-camera-frame.is-captured .absensi-face-guide {
-    visibility: hidden;
-}
-
-.absensi-capture-actions {
-    display: flex;
-    gap: 9px;
-    margin-top: 13px;
-}
-
-.absensi-capture-actions .absensi-btn {
-    flex: 1;
-}
-
-.absensi-photo-status {
-    margin-top: 8px;
-    color: var(--absensi-muted);
-    font-size: 11px;
-    text-align: center;
-}
-
-.absensi-photo-status.is-ready {
-    color: #16a34a;
-    font-weight: 700;
-}
-
 @media (max-width: 575px) {
     #absensi-map {
         height: 280px;
@@ -720,41 +894,34 @@
     }
 }
 
-.absensi-user-marker {
-    position: relative;
-    border: 0;
-    background: transparent;
+/* =========================================================
+   FORM CONTROL DETAILS
+========================================================= */
+
+.absensi-keterangan-wrap textarea::placeholder {
+    color: var(--absensi-subtle);
+    opacity: 1;
 }
 
-.absensi-user-marker-pulse {
-    position: absolute;
-    inset: 0;
-    border: 2px solid rgba(37, 99, 235, .35);
-    border-radius: 50%;
-    background: rgba(37, 99, 235, .18);
-    animation: absensi-gps-pulse 1.8s infinite;
+.absensi-keterangan-wrap textarea:focus-visible,
+.absensi-btn:focus-visible,
+.absensi-mode:focus-visible {
+    outline: 2px solid color-mix(in srgb, var(--absensi-primary) 35%, transparent);
+    outline-offset: 2px;
 }
 
-.absensi-user-marker-dot {
-    position: absolute;
-    top: 7px;
-    left: 7px;
-    width: 12px;
-    height: 12px;
-    border: 2px solid #fff;
-    border-radius: 50%;
-    background: #2563eb;
-    box-shadow: 0 1px 5px rgba(0, 0, 0, .35);
+html[data-theme="dark"] .absensi-keterangan-wrap textarea {
+    border-color: var(--absensi-border);
+    background: color-mix(in srgb, var(--absensi-surface) 88%, transparent);
 }
 
-@keyframes absensi-gps-pulse {
-    0% {
-        transform: scale(.8);
-        opacity: .9;
-    }
-
-    100% {
-        transform: scale(2.2);
-        opacity: 0;
+@media (prefers-reduced-motion: reduce) {
+    .absensi-page *,
+    .absensi-page *::before,
+    .absensi-page *::after {
+        scroll-behavior: auto !important;
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: .01ms !important;
     }
 }
