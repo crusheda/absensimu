@@ -67,16 +67,21 @@ class Dashboard extends Component
 
         $fotoProfil = users_foto::where('user_id', $userId)
             ->whereNull('deleted_at')
+            ->orderByDesc('id')
             ->first();
 
-        if ($fotoProfil && $fotoProfil->filename) {
-            $filename = str_replace('public/', '', $fotoProfil->filename);
+        $profileBaseUrl = 'https://simrsmu.com';
 
-            $this->photoUrl = asset(
-                'storage/' . ltrim($filename, '/')
+        if ($fotoProfil && $fotoProfil->filename) {
+            $filename = preg_replace(
+                '#^(public/|storage/)+#',
+                '',
+                ltrim(trim($fotoProfil->filename), '/')
             );
+
+            $this->photoUrl = $profileBaseUrl . '/storage/' . $filename;
         } else {
-            $this->photoUrl = asset('images/user.png');
+            $this->photoUrl = $profileBaseUrl . '/images/user.png';
         }
 
         /*
@@ -305,15 +310,13 @@ class Dashboard extends Component
             $schedulePhoto = null;
 
             if ($show->foto_pegawai) {
-                $filename = str_replace(
-                    'public/',
+                $filename = preg_replace(
+                    '#^(public/|storage/)+#',
                     '',
-                    $show->foto_pegawai
+                    ltrim(trim($show->foto_pegawai), '/')
                 );
 
-                $schedulePhoto = asset(
-                    'storage/' . ltrim($filename, '/')
-                );
+                $schedulePhoto = 'https://simrsmu.com/storage/' . $filename;
             }
 
             $this->schedule = [

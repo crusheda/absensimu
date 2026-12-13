@@ -132,7 +132,7 @@
         $('#absensi-clock').textContent = now.toLocaleTimeString('id-ID', {
             hour12: false,
             timeZone: 'Asia/Jakarta',
-        });
+        }) + ' WIB';
     }
 
     function calculateDistance(lat1, lng1, lat2, lng2) {

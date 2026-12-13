@@ -24,8 +24,9 @@
         <div class="login-brand">
             <div class="login-brand-logo">
                 <img
-                    src="{{ asset('images/logo/logo_clear_100kb.png') }}"
+                    src="{{ asset('icons/icon.svg') }}"
                     alt="Logo E-Absensi"
+                    onerror="this.style.display='none'"
                 >
             </div>
 

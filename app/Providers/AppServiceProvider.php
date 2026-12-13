@@ -20,7 +20,8 @@ class AppServiceProvider extends ServiceProvider
 
             $user = Auth::user();
 
-            $photoUrl = asset('images/user.png');
+            // Foto default
+            $photoUrl = 'https://simrsmu.com/images/user.png';
 
             if ($user) {
 
@@ -41,12 +42,15 @@ class AppServiceProvider extends ServiceProvider
                         ltrim($filename, '/')
                     );
 
-                    // Hindari prefix storage/storage/
-                    if (str_starts_with($filename, 'storage/')) {
-                        $photoUrl = asset($filename);
-                    } else {
-                        $photoUrl = asset('storage/' . $filename);
-                    }
+                    // Hilangkan prefix storage/ jika sudah ada
+                    $filename = preg_replace(
+                        '#^storage/#',
+                        '',
+                        $filename
+                    );
+
+                    // Gunakan domain utama SIMRSMU
+                    $photoUrl = 'https://simrsmu.com/storage/' . $filename;
                 }
             }
 

@@ -8,6 +8,8 @@ use Livewire\Component;
 
 class Setting extends Component
 {
+    private const PROFILE_BASE_URL = 'https://simrsmu.com';
+
     public $user;
     public string $photoUrl = '';
     public string $version = '';
@@ -16,7 +18,8 @@ class Setting extends Component
     {
         $this->user = Auth::user();
 
-        $this->photoUrl = asset('images/user.png');
+        // Foto default dari server SIMRSMU
+        $this->photoUrl = self::PROFILE_BASE_URL . '/images/user.png';
 
         if ($this->user) {
             $filename = DB::table('users_foto')
@@ -32,9 +35,16 @@ class Setting extends Component
                     ltrim(trim($filename), '/')
                 );
 
-                $this->photoUrl = str_starts_with($filename, 'storage/')
-                    ? asset($filename)
-                    : asset('storage/' . $filename);
+                // Hindari storage/storage/
+                $filename = preg_replace(
+                    '#^storage/#',
+                    '',
+                    $filename
+                );
+
+                $this->photoUrl = self::PROFILE_BASE_URL
+                    . '/storage/'
+                    . $filename;
             }
         }
 

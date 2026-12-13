@@ -31,6 +31,7 @@ use App\Http\Controllers\Auth\LogoutController;
 |--------------------------------------------------------------------------
 */
 Route::middleware('guest')->group(function () {
+    Route::get('/', function() {return redirect()->route('dashboard.index');});
     Route::get('/login', Login::class)->name('login');
 });
 Route::group(['middleware' => ['auth']], function () {
@@ -124,6 +125,6 @@ Route::post('/logout', LogoutController::class)
 //     Route::get('/jadwal', [App\Http\Controllers\Jadwal\JadwalController::class, 'index'])->name('jadwal.index');
 // });
 
-// Route::fallback(function () {
-//     return redirect()->route('dashboard'); // Mengarahkan ke dashboard
-// });
+Route::fallback(function () {
+    return redirect()->route('dashboard.index'); // Mengarahkan ke dashboard
+});

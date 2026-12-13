@@ -43,7 +43,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="E-Absensi">
 
-    <link rel="icon" href="{{ asset('icons/icon.svg') }}" type="image/svg+xml">
+    <link rel="icon" href="{{ asset('icons/icon_light.svg') }}" type="image/svg+xml">
 
     {{-- Font --}}
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -70,7 +70,13 @@
     <div class="app-splash-content">
 
         <div class="app-splash-logo">
-            <i class="bi bi-calendar2-check"></i>
+            <img
+                src="{{ asset('icons/icon_light.svg') }}"
+                class=""
+                alt="Logo"
+                onerror="this.style.display='none'"
+            >
+            {{-- <i class="bi bi-calendar2-check"></i> --}}
         </div>
 
         <h1>E-Absensi</h1>
@@ -98,16 +104,16 @@
             <a href="{{ url('/dashboard') }}" class="brand-link">
                 <span class="brand-logo">
                     <img
-                        src="{{ asset('images/logo/logo_clear_100kb.png') }}"
+                        src="{{ asset('icons/icon_light.svg') }}"
                         alt="Logo"
                         onerror="this.style.display='none'"
                     >
-                    <i class="bi bi-fingerprint"></i>
+                    {{-- <i class="bi bi-fingerprint"></i> --}}
                 </span>
 
                 <span class="brand-text">
                     <strong>E-Absensi</strong>
-                    <small>EMPLOYEE PORTAL</small>
+                    <small>By Sakudewa Tech</small>
                 </span>
             </a>
 
@@ -127,8 +133,8 @@
             >
 
             <div class="sidebar-user-info">
-                <strong>{{ Auth::user()->nama ?? Auth::user()->name ?? 'Pegawai' }}</strong>
-                <span>Portal Kepegawaian</span>
+                <strong>{{ Auth::user()->nama_lengkap ?? Auth::user()->nama ?? Auth::user()->name ?? 'Pegawai' }}</strong>
+                <span>{{ Auth::user()->nip ?? 'NIP Belum Terisi' }}</span>
             </div>
 
             <span class="user-online-dot"></span>
@@ -189,7 +195,7 @@
 
                 <strong>Butuh bantuan?</strong>
 
-                <p>Hubungi administrator jika mengalami kendala.</p>
+                <p>Hubungi Bagian SDI jika mengalami kendala.</p>
             </div>
 
             <button type="button"

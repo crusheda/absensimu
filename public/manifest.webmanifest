@@ -13,7 +13,7 @@
     "categories": ["productivity", "business"],
     "icons": [
         {
-            "src": "/icons/icon.svg",
+            "src": "/icons/icon_light.svg",
             "sizes": "any",
             "type": "image/svg+xml",
             "purpose": "any maskable"

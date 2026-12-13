@@ -1,7 +1,7 @@
 <div class="jd-page">
 
     {{-- HEADER --}}
-    <div class="jd-heading">
+    {{-- <div class="jd-heading">
         <div>
             <div class="eyebrow">
                 <i class="bi bi-calendar2-check"></i>
@@ -19,7 +19,7 @@
             <span>⎙</span>
             Cetak Jadwal
         </button>
-    </div>
+    </div> --}}
 
     {{-- FILTER --}}
     <section class="jd-card jd-filter-card">

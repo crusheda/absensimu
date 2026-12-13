@@ -20,7 +20,7 @@ class Absensi extends Component
             'officeLongitude' => (float) ($profil->coord_long ?? 0),
             'canOncall' => (bool) $user->getPermission('absensi_oncall'),
         ])->layout('layouts.app', [
-            'title' => 'Perekaman Absensi',
+            'title' => 'Absensi Digital',
         ]);
     }
 }

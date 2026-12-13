@@ -16,7 +16,7 @@
 >
     <meta name="csrf-token" content="{{ csrf_token() }}">
 
-    <div class="absensi-heading">
+    {{-- <div class="absensi-heading">
         <div>
             <div class="eyebrow">
                 <i class="bi bi-calendar2-check"></i>
@@ -29,7 +29,7 @@
         </div>
 
         <div class="absensi-live-clock" id="absensi-clock">--:--:--</div>
-    </div>
+    </div> --}}
 
     <div class="absensi-status-grid">
         <div class="absensi-status-card">
@@ -153,11 +153,12 @@
         </section>
 
         <section class="absensi-panel absensi-action-panel">
-            <div class="absensi-panel-heading">
+            <div class="absensi-panel-heading d-flex justify-content-between">
                 <div>
                     <h3>Jenis Absensi</h3>
                     <p>Pilih aktivitas yang akan dilakukan.</p>
                 </div>
+                <div class="absensi-live-clock" id="absensi-clock">--:--:--</div>
             </div>
 
             <div class="absensi-mode-grid">

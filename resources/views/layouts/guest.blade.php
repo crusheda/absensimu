@@ -8,7 +8,9 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="theme-color" content="#f4f7fb">
 
-    <title>{{ $title ?? 'Masuk' }} | E-Absensi</title>
+    <title>E-Absensi by Sakudewa</title>
+
+    <link rel="icon" href="{{ asset('icons/icon_light.svg') }}" type="image/svg+xml">
 
     {{-- Terapkan tema sebelum stylesheet dimuat --}}
     <script>

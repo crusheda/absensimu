@@ -1,6 +1,6 @@
 <div class="rekap-page">
 
-    <div class="page-header">
+    {{-- <div class="page-header">
         <div>
             <div class="eyebrow">
                 <i class="bi bi-calendar2-check"></i>
@@ -16,7 +16,7 @@
             <i class="bi bi-calendar3"></i>
             {{ now()->translatedFormat('l, d F Y') }}
         </div>
-    </div>
+    </div> --}}
 
     {{-- RINGKASAN --}}
     <div class="rekap-summary-grid">

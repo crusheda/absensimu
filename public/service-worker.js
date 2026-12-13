@@ -1,6 +1,6 @@
 
 const CACHE_NAME = 'eabsensi-static-v1';
-const OFFLINE_URL = '/offline.html';
+const OFFLINE_URL = '/offline';
 
 const STATIC_DESTINATIONS = [
     'style',

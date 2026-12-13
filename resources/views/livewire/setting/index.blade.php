@@ -1,6 +1,6 @@
 <div class="setting-page">
 
-    <div class="page-header" style="margin-bottom:0px;">
+    {{-- <div class="page-header" style="margin-bottom:0px;">
         <div>
             <div class="eyebrow">
                 <i class="bi bi-gear"></i>
@@ -12,7 +12,7 @@
                 Atur tampilan dan preferensi aplikasi Anda.
             </p>
         </div>
-    </div>
+    </div> --}}
 
     {{-- INFORMASI PENGGUNA --}}
     <section class="setting-profile-card">
@@ -25,9 +25,10 @@
         </div>
 
         <div class="setting-profile-info">
-            <strong>{{ $user->name }}</strong>
+            <strong>{{ $user->nama_lengkap ?? $user->nama ?? $user->name ?? 'Pegawai' }}</strong>
+
             <span>{{ $user->email ?? '-' }}</span>
-            {{-- <small>Pengguna E-Absensi</small> --}}
+            {!! Auth::user()->nip ? '<small>'.Auth::user()->nip.'</small>' : '' !!}
         </div>
 
         <div class="setting-profile-status">
