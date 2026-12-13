@@ -718,6 +718,125 @@
             }
         }
 
+        /**
+         * Menunggu sampai elemen video benar-benar menerima frame.
+         * Penting untuk kompatibilitas Safari dan iOS PWA.
+         */
+        function waitForVideoReady(timeout = 5000) {
+            return new Promise((resolve, reject) => {
+                let completed = false;
+                let timeoutId;
+
+                const cleanup = () => {
+                    clearTimeout(timeoutId);
+
+                    video.removeEventListener('loadeddata', checkReady);
+                    video.removeEventListener('canplay', checkReady);
+                    video.removeEventListener('playing', checkReady);
+                };
+
+                const finish = (callback, value) => {
+                    if (completed) return;
+
+                    completed = true;
+                    cleanup();
+                    callback(value);
+                };
+
+                const checkReady = () => {
+                    if (
+                        video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA &&
+                        video.videoWidth > 0 &&
+                        video.videoHeight > 0
+                    ) {
+                        finish(resolve, true);
+                    }
+                };
+
+                video.addEventListener('loadeddata', checkReady);
+                video.addEventListener('canplay', checkReady);
+                video.addEventListener('playing', checkReady);
+
+                timeoutId = window.setTimeout(() => {
+                    finish(
+                        reject,
+                        new Error('Video kamera tidak menghasilkan frame.')
+                    );
+                }, timeout);
+
+                checkReady();
+            });
+        }
+
+        /**
+         * Memasang stream kamera dengan mekanisme recovery
+         * untuk iOS Safari dan Home Screen PWA.
+         */
+        async function attachCameraStream(stream) {
+            const attach = async () => {
+                video.pause();
+                video.srcObject = null;
+
+                // Berikan waktu WebKit melepaskan koneksi video sebelumnya.
+                await new Promise(resolve => {
+                    requestAnimationFrame(() => resolve());
+                });
+
+                video.srcObject = stream;
+
+                const playPromise = video.play();
+
+                if (playPromise && typeof playPromise.then === 'function') {
+                    await playPromise;
+                }
+
+                await waitForVideoReady(4000);
+            };
+
+            try {
+                await attach();
+
+            } catch (firstError) {
+                console.warn(
+                    'Video belum menghasilkan frame. Mencoba recovery:',
+                    firstError
+                );
+
+                // Pastikan stream kamera masih aktif.
+                if (!stream.active) {
+                    throw new Error('Stream kamera sudah tidak aktif.');
+                }
+
+                // Lepaskan elemen video dari stream.
+                video.pause();
+                video.srcObject = null;
+
+                // Beri jeda untuk WebKit.
+                await new Promise(resolve => {
+                    window.setTimeout(resolve, 300);
+                });
+
+                // Pasang kembali stream yang sama.
+                await attach();
+            }
+
+            // Pastikan video benar-benar siap.
+            if (
+                video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA ||
+                video.videoWidth === 0 ||
+                video.videoHeight === 0
+            ) {
+                throw new Error('Kamera aktif tetapi gambar belum dapat ditampilkan.');
+            }
+
+            console.info('Camera video ready:', {
+                width: video.videoWidth,
+                height: video.videoHeight,
+                readyState: video.readyState,
+                streamActive: stream.active
+            });
+        }
+
         async function startCamera() {
             if (!window.isSecureContext) {
                 showFeedback('Kamera memerlukan HTTPS atau localhost.', 'error');
@@ -756,8 +875,12 @@
                     },
                 });
 
-                video.srcObject = state.stream;
-                await video.play();
+                // Pasang stream dengan recovery khusus iOS PWA.
+                await attachCameraStream(state.stream);
+
+                // Kamera sudah menghasilkan frame.
+                // Sekarang baru terapkan efek mirrored.
+                applyMirror();
 
                 state.cameraReady = true;
                 placeholder.hidden = true;
@@ -770,7 +893,6 @@
                 $('#btn-camera-switch').disabled = false;
                 $('#btn-camera-mirror').disabled = false;
 
-                applyMirror();
                 updateSubmitState();
             } catch (error) {
                 state.cameraReady = false;
@@ -1296,5 +1418,43 @@
 
     // Navigasi Livewire wire:navigate.
     document.addEventListener('livewire:navigated', initializeAbsensi);
+
+    document.addEventListener('visibilitychange', async () => {
+        if (
+            document.visibilityState !== 'visible' ||
+            !state.cameraReady ||
+            !state.stream
+        ) {
+            return;
+        }
+
+        const track = state.stream.getVideoTracks()[0];
+
+        if (!track || track.readyState !== 'live') {
+            return;
+        }
+
+        // Periksa apakah preview masih menghasilkan frame.
+        if (
+            video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA ||
+            video.videoWidth === 0 ||
+            video.videoHeight === 0
+        ) {
+            try {
+                await attachCameraStream(state.stream);
+                applyMirror();
+
+                console.info('Preview kamera berhasil dipulihkan.');
+            } catch (error) {
+                console.error('Recovery preview kamera gagal:', error);
+
+                cameraStatus.textContent = 'Preview terganggu';
+                cameraDescription.textContent =
+                    'Aktifkan ulang kamera untuk melanjutkan.';
+
+                updateSubmitState();
+            }
+        }
+    });
 
 })();
