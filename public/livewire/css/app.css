@@ -1714,6 +1714,7 @@ html.eabsensi-initial-load #appSplash {
     place-items: center;
     border-radius: 27px;
     /* background: #536dfe; */
+    background: transparent;
     font-size: 40px;
     color: white;
     box-shadow: 0 0 0 0 rgba(83,109,254,.5);
@@ -1820,5 +1821,182 @@ html.theme-transition * {
     html.theme-transition body,
     html.theme-transition * {
         transition-duration: 0ms !important;
+    }
+}
+
+
+/* =========================================================
+   SWEETALERT2 — E-ABSENSI THEME
+   ========================================================= */
+
+.swal2-container {
+    z-index: 99999 !important;
+    padding: 1rem !important;
+    font-family: 'Poppins', sans-serif !important;
+}
+
+.swal2-popup {
+    width: min(420px, calc(100vw - 32px)) !important;
+    padding: 1.75rem 1.5rem !important;
+    border: 1px solid var(--border-color, rgba(128, 128, 128, .16)) !important;
+    border-radius: 24px !important;
+    background: var(--card-bg, rgba(255, 255, 255, .92)) !important;
+    color: var(--text-color, #212529) !important;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, .16) !important;
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+}
+
+.swal2-title {
+    margin-top: .5rem !important;
+    margin-bottom: .5rem !important;
+    color: var(--text-color, #212529) !important;
+    font-family: 'Poppins', sans-serif !important;
+    font-size: 1.15rem !important;
+    font-weight: 700 !important;
+}
+
+.swal2-html-container {
+    margin: .5rem 0 1.25rem !important;
+    color: var(--text-muted, #6c757d) !important;
+    font-family: 'Poppins', sans-serif !important;
+    font-size: .85rem !important;
+    line-height: 1.7 !important;
+}
+
+.swal2-icon {
+    margin: 1rem auto .75rem !important;
+    transform: scale(.9);
+}
+
+.swal2-actions {
+    gap: .5rem !important;
+    margin-top: 1.5rem !important;
+}
+
+.swal2-actions button {
+    min-height: 42px;
+    padding: .65rem 1.2rem !important;
+    border: 0 !important;
+    border-radius: 12px !important;
+    font-family: 'Poppins', sans-serif !important;
+    font-size: .8rem !important;
+    font-weight: 600 !important;
+    transition: all .2s ease !important;
+}
+
+.swal2-actions button:focus {
+    box-shadow: 0 0 0 3px rgba(13, 110, 253, .15) !important;
+}
+
+.swal2-confirm {
+    background: #dc3545 !important;
+    color: #fff !important;
+}
+
+.swal2-confirm:hover {
+    background: #bb2d3b !important;
+    transform: translateY(-1px);
+}
+
+.swal2-cancel {
+    background: var(--surface-secondary, #e9ecef) !important;
+    color: var(--text-color, #495057) !important;
+}
+
+.swal2-cancel:hover {
+    filter: brightness(.95);
+    transform: translateY(-1px);
+}
+
+/* Input */
+.swal2-input,
+.swal2-textarea,
+.swal2-select {
+    border: 1px solid var(--border-color, #dee2e6) !important;
+    border-radius: 12px !important;
+    background: var(--input-bg, #fff) !important;
+    color: var(--text-color, #212529) !important;
+    font-family: 'Poppins', sans-serif !important;
+    font-size: .85rem !important;
+    box-shadow: none !important;
+}
+
+.swal2-input:focus,
+.swal2-textarea:focus,
+.swal2-select:focus {
+    border-color: var(--primary-color, #0d6efd) !important;
+    box-shadow: 0 0 0 3px rgba(13, 110, 253, .12) !important;
+}
+
+/* Toast */
+.swal2-toast {
+    border-radius: 16px !important;
+    padding: .85rem 1rem !important;
+}
+
+.swal2-toast .swal2-title {
+    font-size: .85rem !important;
+    font-weight: 600 !important;
+}
+
+.swal2-toast .swal2-html-container {
+    margin: .25rem 0 0 !important;
+    font-size: .75rem !important;
+}
+
+/* Dark mode */
+[data-theme="dark"] .swal2-popup {
+    background: rgba(30, 35, 45, .94) !important;
+    border-color: rgba(255, 255, 255, .09) !important;
+    color: #f1f3f5 !important;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, .4) !important;
+}
+
+[data-theme="dark"] .swal2-title {
+    color: #f1f3f5 !important;
+}
+
+[data-theme="dark"] .swal2-html-container {
+    color: #adb5bd !important;
+}
+
+[data-theme="dark"] .swal2-cancel {
+    background: #343a40 !important;
+    color: #f1f3f5 !important;
+}
+
+[data-theme="dark"] .swal2-input,
+[data-theme="dark"] .swal2-textarea,
+[data-theme="dark"] .swal2-select {
+    background: #252b36 !important;
+    border-color: #454d5a !important;
+    color: #f1f3f5 !important;
+}
+
+/* Mobile */
+@media (max-width: 480px) {
+    .swal2-popup {
+        width: calc(100vw - 28px) !important;
+        padding: 1.5rem 1.1rem !important;
+        border-radius: 20px !important;
+    }
+
+    .swal2-title {
+        font-size: 1.05rem !important;
+    }
+
+    .swal2-html-container {
+        font-size: .8rem !important;
+    }
+
+    .swal2-actions {
+        width: 100% !important;
+        flex-direction: row !important;
+    }
+
+    .swal2-actions button {
+        flex: 1;
+        margin: 0 !important;
     }
 }

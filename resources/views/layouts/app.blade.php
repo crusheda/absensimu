@@ -205,10 +205,10 @@
                 <span id="themeText">Mode Gelap</span>
             </button>
 
-            <form method="POST" action="{{ route('logout') }}">
+            <form method="POST" action="{{ route('logout') }}" id="logoutForm">
                 @csrf
 
-                <button type="submit" class="sidebar-link logout-link">
+                <button type="button" class="sidebar-link logout-link" id="logoutButton">
                     <i class="bi bi-box-arrow-right"></i>
                     <span>Keluar</span>
                 </button>
@@ -320,6 +320,39 @@
     src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"
 ></script>
 
+<script>
+    document.addEventListener('click', function (event) {
+        const button = event.target.closest('#logoutButton');
+
+        if (!button) return;
+
+        event.preventDefault();
+
+        const form = document.getElementById('logoutForm');
+
+        if (!form) return;
+
+        Swal.fire({
+            icon: 'question',
+            title: 'Konfirmasi Keluar',
+            text: 'Apakah Anda yakin ingin keluar dari aplikasi E-Absensi?',
+            showCancelButton: true,
+            confirmButtonText: 'Ya, Keluar',
+            cancelButtonText: 'Batal',
+            reverseButtons: true,
+            focusCancel: true,
+            buttonsStyling: false,
+            customClass: {
+                confirmButton: 'btn btn-danger ms-2',
+                cancelButton: 'btn btn-secondary'
+            }
+        }).then((result) => {
+            if (result.isConfirmed) {
+                form.submit();
+            }
+        });
+    });
+</script>
 @livewireScripts
 
 <script src="{{ asset('livewire/js/pwa.js') }}"></script>

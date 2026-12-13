@@ -200,8 +200,9 @@
             @csrf
 
             <button
-                type="submit"
+                type="button"
                 class="setting-logout-button"
+                id="settingLogoutButton"
             >
                 <i class="bi bi-box-arrow-right"></i>
                 <span>Logout</span>
