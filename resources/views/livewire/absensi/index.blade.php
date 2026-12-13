@@ -1,6 +1,7 @@
 <div
     id="absensi-app"
     class="absensi-page"
+    data-user-id="{{ $user->id }}"
     data-office-lat="{{ $officeLatitude }}"
     data-office-lng="{{ $officeLongitude }}"
     data-can-oncall="{{ $canOncall ? '1' : '0' }}"
@@ -54,6 +55,57 @@
             </div>
         </div>
     </div>
+
+    {{-- INFORMASI DAN STATUS ABSENSI --}}
+    <section class="absensi-message-panel" id="absensi-message-panel">
+
+        <div class="absensi-message-heading">
+            <div>
+                <h3><i class="bi bi-info-circle"></i> Informasi Absensi</h3>
+                <p>Status jadwal, absensi, dan validasi lokasi Anda.</p>
+            </div>
+
+            <span class="absensi-message-indicator" id="absensi-overall-badge">
+                MEMUAT
+            </span>
+        </div>
+
+        <div class="absensi-message-grid">
+
+            <div class="absensi-message-item">
+                <span class="absensi-message-label">
+                    <i class="bi bi-geo-alt"></i> Validasi Radius
+                </span>
+                <strong id="absensi-radius-message">Menunggu GPS...</strong>
+                <small id="absensi-radius-detail">Batas absensi 30 meter</small>
+            </div>
+
+            <div class="absensi-message-item">
+                <span class="absensi-message-label">
+                    <i class="bi bi-calendar-check"></i> Jadwal Dinas
+                </span>
+                <strong id="absensi-schedule-message">Memuat jadwal...</strong>
+                <small id="absensi-schedule-detail">Memeriksa jadwal hari ini</small>
+            </div>
+
+            <div class="absensi-message-item">
+                <span class="absensi-message-label">
+                    <i class="bi bi-fingerprint"></i> Status Kehadiran
+                </span>
+                <strong id="absensi-attendance-message">Memuat status...</strong>
+                <small id="absensi-attendance-detail">Memeriksa riwayat absensi hari ini</small>
+            </div>
+
+        </div>
+
+        <div class="absensi-message-summary is-info" id="absensi-server-message" role="status" aria-live="polite">
+            <i class="bi bi-info-circle-fill"></i>
+            <span id="absensi-server-message-text">
+                Sedang memeriksa status absensi Anda...
+            </span>
+        </div>
+
+    </section>
 
     <section class="absensi-map-panel">
         <div class="absensi-map-heading">

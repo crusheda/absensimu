@@ -24,6 +24,22 @@
     const submitLabel = $('#submit-label');
     const feedback = $('#absensi-feedback');
 
+    const statusPanel = {
+        badge: $('#absensi-overall-badge'),
+
+        radius: $('#absensi-radius-message'),
+        radiusDetail: $('#absensi-radius-detail'),
+
+        schedule: $('#absensi-schedule-message'),
+        scheduleDetail: $('#absensi-schedule-detail'),
+
+        attendance: $('#absensi-attendance-message'),
+        attendanceDetail: $('#absensi-attendance-detail'),
+
+        summary: $('#absensi-server-message'),
+        summaryText: $('#absensi-server-message-text'),
+    };
+
     const officeLat = Number(root.dataset.officeLat);
     const officeLng = Number(root.dataset.officeLng);
 
@@ -124,6 +140,296 @@
     function hideFeedback() {
         feedback.hidden = true;
         feedback.textContent = '';
+    }
+
+    /**
+     * Mengubah tampilan ringkasan pesan absensi.
+     */
+    function setAbsensiMessage(message, type = 'info') {
+        statusPanel.summary.className = `absensi-message-summary is-${type}`;
+        statusPanel.summaryText.textContent = message;
+    }
+
+    /**
+     * Format jam dari data server.
+     */
+    function formatAbsensiTime(value) {
+        if (!value) return '-';
+
+        const match = String(value).match(/(?:T|\s)(\d{2}:\d{2})/);
+
+        return match ? `${match[1]} WIB` : String(value);
+    }
+
+    /**
+     * Memperbarui seluruh informasi status absensi.
+     */
+    function updateAbsensiStatus() {
+        const data = state.serverState;
+
+        // --------------------------------------------------
+        // FORMAT JARAK
+        // --------------------------------------------------
+
+        const formatDistance = (distance) => {
+            const value = Number(distance);
+
+            if (!Number.isFinite(value)) {
+                return '-';
+            }
+
+            if (value > 1000) {
+                return `${(value / 1000).toFixed(2).replace('.', ',')} km`;
+            }
+
+            return `${Math.round(value)} meter`;
+        };
+
+        const currentDistance = state.distance !== null
+            ? formatDistance(state.distance)
+            : null;
+
+        // --------------------------------------------------
+        // STATUS GPS DAN RADIUS
+        // --------------------------------------------------
+
+        if (!state.gpsReady) {
+            statusPanel.radius.textContent = 'GPS belum tersedia';
+            statusPanel.radiusDetail.textContent = 'Aktifkan izin lokasi perangkat';
+        } else if (state.distance === null) {
+            statusPanel.radius.textContent = 'Jarak belum diketahui';
+            statusPanel.radiusDetail.textContent =
+                `Akurasi ±${Math.round(state.accuracy || 0)} meter`;
+        } else if (state.distance <= 30) {
+            statusPanel.radius.textContent = 'Dalam radius absensi';
+            statusPanel.radiusDetail.textContent =
+                `${currentDistance} dari rumah sakit · Akurasi ±${Math.round(state.accuracy || 0)} meter`;
+        } else {
+            statusPanel.radius.textContent = 'Di luar radius absensi';
+            statusPanel.radiusDetail.textContent =
+                `${currentDistance} dari rumah sakit · Melebihi batas 30 meter`;
+        }
+
+        // --------------------------------------------------
+        // STATUS SERVER
+        // --------------------------------------------------
+
+        if (state.initLoading) {
+            statusPanel.badge.textContent = 'MEMUAT';
+            statusPanel.schedule.textContent = 'Memeriksa jadwal...';
+            statusPanel.scheduleDetail.textContent = 'Menghubungi server';
+            statusPanel.attendance.textContent = 'Memeriksa absensi...';
+            statusPanel.attendanceDetail.textContent = 'Mengambil data kehadiran';
+
+            setAbsensiMessage('Sedang memeriksa status absensi Anda...', 'info');
+            return;
+        }
+
+        if (state.initFailed) {
+            statusPanel.badge.textContent = 'GAGAL';
+            statusPanel.schedule.textContent = 'Tidak dapat dimuat';
+            statusPanel.scheduleDetail.textContent = 'Periksa koneksi internet';
+            statusPanel.attendance.textContent = 'Tidak dapat dimuat';
+            statusPanel.attendanceDetail.textContent = 'Status belum dapat diverifikasi';
+
+            setAbsensiMessage(
+                'Gagal mengambil status absensi dari server. Tekan Perbarui Lokasi GPS untuk mencoba kembali.',
+                'danger'
+            );
+            return;
+        }
+
+        if (!data) {
+            statusPanel.badge.textContent = 'MENUNGGU';
+            return;
+        }
+
+        // --------------------------------------------------
+        // STATUS JADWAL
+        // --------------------------------------------------
+
+        const jadwal = data.jadwal;
+        const shift = data.shift;
+
+        if (!jadwal) {
+            statusPanel.schedule.textContent = 'Jadwal tidak ditemukan';
+            statusPanel.scheduleDetail.textContent =
+                'Silakan hubungi Administrator Jadwal';
+        } else if (Number(jadwal.progress) === 2) {
+            statusPanel.schedule.textContent = 'Menunggu validasi';
+            statusPanel.scheduleDetail.textContent =
+                'Jadwal belum divalidasi Kepegawaian';
+        } else if (Number(jadwal.progress) === 3) {
+            statusPanel.schedule.textContent = shift?.shift || 'Jadwal tersedia';
+            statusPanel.scheduleDetail.textContent = shift
+                ? `Masuk ${formatAbsensiTime(shift.berangkat)} · Pulang ${formatAbsensiTime(shift.pulang)}`
+                : 'Referensi shift belum ditemukan';
+        } else {
+            statusPanel.schedule.textContent = 'Jadwal belum tersedia';
+            statusPanel.scheduleDetail.textContent =
+                'Silakan hubungi Administrator Jadwal';
+        }
+
+        // --------------------------------------------------
+        // STATUS KEHADIRAN
+        // --------------------------------------------------
+
+        const show = data.show;
+        const showMalam = data.showMalam;
+        const ijin = data.ijin;
+        const oncall = data.oncall;
+
+        const hasOpenToday = Boolean(show && !show.tgl_out);
+        const hasCompletedToday = Boolean(show && show.tgl_out);
+        const hasOpenOvernight = Boolean(showMalam && !showMalam.tgl_out);
+
+        let attendanceDetail = '';
+
+        if (ijin) {
+            statusPanel.attendance.textContent = 'Pengajuan izin tercatat';
+            attendanceDetail = ijin.keterangan || 'Pengajuan izin sudah tersimpan';
+        } else if (oncall) {
+            statusPanel.attendance.textContent = 'Absensi on-call tercatat';
+            attendanceDetail = oncall.tgl_in
+                ? `Waktu masuk ${formatAbsensiTime(oncall.tgl_in)}`
+                : 'Data on-call sudah ditemukan';
+        } else if (hasOpenOvernight) {
+            statusPanel.attendance.textContent = 'Sudah masuk · Belum pulang';
+            attendanceDetail =
+                `Masuk ${formatAbsensiTime(showMalam.tgl_in)} · Shift malam`;
+        } else if (hasOpenToday) {
+            statusPanel.attendance.textContent = 'Sudah absen masuk';
+            attendanceDetail =
+                `Masuk ${formatAbsensiTime(show.tgl_in)} · Belum absen pulang`;
+        } else if (hasCompletedToday) {
+            statusPanel.attendance.textContent = 'Absensi hari ini selesai';
+            attendanceDetail =
+                `Masuk ${formatAbsensiTime(show.tgl_in)} · Pulang ${formatAbsensiTime(show.tgl_out)}`;
+        } else {
+            statusPanel.attendance.textContent = 'Belum absen hari ini';
+            attendanceDetail = 'Belum ditemukan data absensi masuk hari ini';
+        }
+
+        statusPanel.attendanceDetail.textContent = attendanceDetail;
+
+        // --------------------------------------------------
+        // PESAN UTAMA BERDASARKAN KONDISI
+        // --------------------------------------------------
+
+        statusPanel.badge.textContent = 'TERVERIFIKASI';
+
+        if (!state.gpsReady) {
+            statusPanel.badge.textContent = 'GPS';
+
+            setAbsensiMessage(
+                'Aktifkan GPS agar lokasi absensi dapat diverifikasi.',
+                'warning'
+            );
+            return;
+        }
+
+        if (
+            (state.mode === 'berangkat' || state.mode === 'pulang') &&
+            state.distance !== null &&
+            state.distance > 30
+        ) {
+            statusPanel.badge.textContent = 'DI LUAR RADIUS';
+
+            setAbsensiMessage(
+                `Lokasi Anda berjarak ${currentDistance} dari rumah sakit. Batas maksimal absensi adalah 30 meter.`,
+                'danger'
+            );
+            return;
+        }
+
+        if (Number(jadwal?.progress) === 2) {
+            statusPanel.badge.textContent = 'MENUNGGU';
+
+            setAbsensiMessage(
+                'Jadwal Anda belum divalidasi oleh bagian Kepegawaian. Absensi belum dapat dilakukan.',
+                'warning'
+            );
+            return;
+        }
+
+        if (ijin || oncall) {
+            statusPanel.badge.textContent = 'SUDAH TERCATAT';
+
+            setAbsensiMessage(
+                ijin
+                    ? 'Pengajuan izin Anda sudah tercatat hari ini.'
+                    : 'Data absensi on-call Anda sudah tercatat hari ini.',
+                'info'
+            );
+            return;
+        }
+
+        if (hasCompletedToday) {
+            statusPanel.badge.textContent = 'SELESAI';
+
+            setAbsensiMessage(
+                'Anda sudah menyelesaikan absensi masuk dan pulang hari ini.',
+                'success'
+            );
+            return;
+        }
+
+        if (state.mode === 'pulang' && !hasOpenToday && !hasOpenOvernight) {
+            statusPanel.badge.textContent = 'BELUM MASUK';
+
+            setAbsensiMessage(
+                'Data absensi masuk yang dapat dipulangkan belum ditemukan.',
+                'warning'
+            );
+            return;
+        }
+
+        if (state.mode === 'berangkat' && hasOpenToday) {
+            statusPanel.badge.textContent = 'SUDAH MASUK';
+
+            setAbsensiMessage(
+                'Anda sudah melakukan absensi masuk. Silakan gunakan menu Pulang ketika waktunya tiba.',
+                'info'
+            );
+            return;
+        }
+
+        if (!jadwal || !shift) {
+            statusPanel.badge.textContent = 'JADWAL';
+
+            setAbsensiMessage(
+                'Jadwal atau referensi shift belum tersedia. Silakan hubungi Administrator Jadwal.',
+                'warning'
+            );
+            return;
+        }
+
+        if (state.mode === 'ijin' || state.mode === 'dinas-luar') {
+            statusPanel.badge.textContent = 'SIAP';
+
+            setAbsensiMessage(
+                'GPS aktif. Pengajuan ini tidak menggunakan batas radius 30 meter. Pastikan foto dan keterangan sudah tersedia.',
+                'success'
+            );
+            return;
+        }
+
+        if (state.mode === 'pulang' && (hasOpenToday || hasOpenOvernight)) {
+            statusPanel.badge.textContent = 'SIAP PULANG';
+
+            setAbsensiMessage(
+                'Data absensi masuk ditemukan. Pastikan sudah berada dalam radius 30 meter untuk melanjutkan absensi pulang.',
+                'success'
+            );
+            return;
+        }
+
+        statusPanel.badge.textContent = 'SIAP';
+
+        setAbsensiMessage(
+            'Status jadwal dan lokasi tersedia. Aktifkan kamera dan ambil foto untuk melanjutkan absensi.',
+            'success'
+        );
     }
 
     function updateClock() {
@@ -293,6 +599,8 @@
 
         updateSubmitState();
 
+        updateAbsensiStatus();
+
         if (
             !state.initLoaded &&
             !state.initLoading &&
@@ -315,6 +623,8 @@
         gpsDistance.textContent = messages[error.code] ?? 'Terjadi masalah pada GPS.';
 
         updateSubmitState();
+
+        updateAbsensiStatus();
 
         $('#map-live-status').textContent = 'GPS TIDAK AKTIF';
     }
@@ -357,6 +667,8 @@
         state.initLoading = true;
         updateSubmitState();
 
+        updateAbsensiStatus();
+
         try {
             const response = await fetch(endpoints.init, {
                 method: 'POST',
@@ -366,6 +678,8 @@
                     'X-CSRF-TOKEN': csrf,
                 },
                 body: JSON.stringify({
+                    user: root.dataset.userId,
+                    lokasi: `${state.latitude},${state.longitude}`,
                     latitude: state.latitude,
                     longitude: state.longitude,
                 }),
@@ -398,6 +712,7 @@
         } finally {
             state.initLoading = false;
             updateSubmitState();
+            updateAbsensiStatus();
         }
     }
 
@@ -577,6 +892,7 @@
 
         hideFeedback();
         updateSubmitState();
+        updateAbsensiStatus();
     }
 
     function isModeAllowed(mode) {
@@ -733,13 +1049,14 @@
 
         const result = await response.json();
 
-        if (result.code !== 200) {
-            showAbsensiAlert(result, 'warning');
-            return;
-        }
-
         if (!response.ok || result.code !== 200) {
-            throw new Error(result.message ?? 'Validasi absensi tidak berhasil.');
+            setAbsensiMessage(
+                result.message || 'Validasi absensi tidak berhasil.',
+                'warning'
+            );
+
+            showAbsensiAlert(result, 'warning');
+            return false;
         }
 
         return result;
@@ -789,7 +1106,11 @@
         submitLabel.textContent = 'Memvalidasi...';
 
         try {
-            await requestValidation();
+            const validationResult = await requestValidation();
+
+            if (!validationResult) {
+                return;
+            }
 
             if (!state.capturedImage) {
                 throw new Error('Silakan jepret foto terlebih dahulu.');
@@ -824,7 +1145,12 @@
 
             const result = await response.json();
 
-            if (result.code !== 200) {
+            if (!response.ok || result.code !== 200) {
+                setAbsensiMessage(
+                    result.message || 'Absensi gagal diproses.',
+                    'danger'
+                );
+
                 showAbsensiAlert(result, 'warning');
                 return;
             }
@@ -839,8 +1165,17 @@
             $('#keterangan-counter').textContent = '0 / 1000 karakter';
 
             await refreshServerState();
+
+            setAbsensiMessage(
+                result.message || 'Absensi berhasil disimpan.',
+                'success'
+            );
         } catch (error) {
             showFeedback(error.message || 'Terjadi kesalahan saat mengirim absensi.', 'error');
+            setAbsensiMessage(
+                error.message || 'Terjadi kesalahan saat mengirim absensi.',
+                'danger'
+            );
         } finally {
             state.submitting = false;
             updateSubmitState();
@@ -883,6 +1218,7 @@
 
     updateMode('berangkat');
     startGps();
+    updateAbsensiStatus();
 
     // Tidak otomatis menyalakan kamera sebelum pengguna memberi izin.
     window.addEventListener('pagehide', stopCamera, { once: true });

@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Http;
 
 /*
 |--------------------------------------------------------------------------
@@ -39,32 +40,7 @@ Route::group(['middleware' => ['auth']], function () {
     Route::get('/jadwal', Jadwal::class)->name('jadwal.index');
     Route::get('/rekap', Rekap::class)->name('rekap.index');
     Route::get('/rekap/{id}', RekapDetail::class)->whereNumber('id')->name('rekap.detail');
-
-    // FOTO DETAIL ABSENSI
-    Route::get('/rekap/{id}/foto/{status}', function ($id, $status) {
-        abort_unless(in_array((string) $status, ['0', '1'], true), 404);
-
-        $absensi = AbsensiModel::query()
-            ->where('id', $id)
-            ->firstOrFail();
-
-        // 0 = foto pulang, 1 = foto berangkat
-        if ((string) $status === '0') {
-            if (!$absensi->path_out) {
-                $path = public_path('images/noimg.jpg');
-            } else {
-                $path = storage_path('app/' . $absensi->path_out);
-            }
-        } else {
-            $path = storage_path('app/' . $absensi->path_in);
-        }
-
-        abort_unless(is_file($path), 404);
-
-        return response()->file($path, [
-            'Cache-Control' => 'private, max-age=3600',
-        ]);
-    })->whereNumber('id')->name('rekap.foto');
+    Route::get('/rekap/{id}/foto/{status}', [RekapDetail::class, 'foto'])->whereNumber('id')->whereIn('status', ['0', '1'])->name('rekap.foto');
 
     Route::get('/absensi', Absensi::class)->name('absensi.index');
     Route::prefix('absensi/aksi')

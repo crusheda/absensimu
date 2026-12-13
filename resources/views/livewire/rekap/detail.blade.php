@@ -242,11 +242,11 @@
 
             {{-- FOTO BERANGKAT --}}
             <div class="rekap-photo-card">
-
                 <a
                     href="{{ route('rekap.foto', [$record->id, 1]) }}"
                     class="rekap-photo-link glightbox"
                     data-gallery="rekap-photos"
+                    data-type="image"
                     data-title="Foto Absen Masuk / Berangkat"
                 >
                     <img
@@ -261,37 +261,32 @@
                 </a>
 
                 <strong>Berangkat</strong>
-
             </div>
 
             {{-- FOTO PULANG --}}
-            @if ($record->path_out)
-                <div class="rekap-photo-card">
-
-                    <a
-                        href="{{ route('rekap.foto', [$record->id, 0]) }}"
-                        class="rekap-photo-link glightbox"
-                        data-gallery="rekap-photos"
-                        data-title="Foto Absen Pulang"
+            <div class="rekap-photo-card">
+                <a
+                    href="{{ route('rekap.foto', [$record->id, 0]) }}"
+                    class="rekap-photo-link glightbox"
+                    data-gallery="rekap-photos"
+                    data-type="image"
+                    data-title="Foto Absen Pulang"
+                >
+                    <img
+                        src="{{ route('rekap.foto', [$record->id, 0]) }}"
+                        alt="Foto Absen Pulang"
+                        loading="lazy"
                     >
-                        <img
-                            src="{{ route('rekap.foto', [$record->id, 0]) }}"
-                            alt="Foto Absen Pulang"
-                            loading="lazy"
-                        >
 
-                        <span class="rekap-photo-zoom">
-                            <i class="bi bi-zoom-in"></i>
-                        </span>
-                    </a>
+                    <span class="rekap-photo-zoom">
+                        <i class="bi bi-zoom-in"></i>
+                    </span>
+                </a>
 
-                    <strong>Pulang</strong>
-
-                </div>
-            @endif
+                <strong>Pulang</strong>
+            </div>
 
         </div>
-
     </section>
 
 </div>
@@ -388,20 +383,44 @@
         /**
          * Inisialisasi GLightbox.
          */
-        if (typeof GLightbox !== 'undefined') {
+        function initRekapLightbox() {
+            const container = document.querySelector('.rekap-detail-page');
+
+            if (!container || typeof window.GLightbox !== 'function') {
+                return;
+            }
+
+            // Hancurkan instance lama.
             if (window.rekapLightbox) {
                 window.rekapLightbox.destroy();
+                window.rekapLightbox = null;
             }
 
             window.rekapLightbox = GLightbox({
-                selector: '.glightbox',
+                selector: '.rekap-detail-page .glightbox',
                 openEffect: 'zoom',
                 closeEffect: 'fade',
                 zoomable: true,
+                draggable: true,
                 touchNavigation: true,
+                keyboardNavigation: true,
+                loop: false,
                 autoplayVideos: false,
+                preload: false,
             });
         }
+
+        // Inisialisasi pertama.
+        requestAnimationFrame(() => {
+            requestAnimationFrame(initRekapLightbox);
+        });
+
+        // Navigasi Livewire.
+        document.addEventListener('livewire:navigated', () => {
+            requestAnimationFrame(() => {
+                requestAnimationFrame(initRekapLightbox);
+            });
+        });
     })();
 </script>
 @endscript
