@@ -104,7 +104,13 @@
 
         <div class="setting-install-card">
             <div class="setting-install-logo">
-                <i class="bi bi-calendar2-check"></i>
+                <img
+                    src="{{ asset('icons/icon_light.svg') }}"
+                    class=""
+                    alt="Logo"
+                    onerror="this.style.display='none'"
+                >
+                {{-- <i class="bi bi-calendar2-check"></i> --}}
             </div>
 
             <div class="setting-install-content">

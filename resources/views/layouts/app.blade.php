@@ -10,17 +10,22 @@
 
             html.classList.add('eabsensi-initial-load');
 
-            let theme = null;
+            let theme = 'light';
 
             try {
-                theme = localStorage.getItem(KEY);
-            } catch (e) {}
+                const savedTheme = localStorage.getItem(KEY);
 
-            if (!['light', 'dark'].includes(theme)) {
-                theme = window.matchMedia &&
-                    window.matchMedia('(prefers-color-scheme: dark)').matches
-                        ? 'dark'
-                        : 'light';
+                if (savedTheme === 'light' || savedTheme === 'dark') {
+                    theme = savedTheme;
+                } else {
+                    // Pengguna pertama kali membuka aplikasi:
+                    // Tetapkan Light Mode dan simpan preferensinya.
+                    theme = 'light';
+                    localStorage.setItem(KEY, 'light');
+                }
+            } catch (error) {
+                // Jika localStorage tidak tersedia, tetap gunakan Light Mode.
+                theme = 'light';
             }
 
             html.setAttribute('data-theme', theme);

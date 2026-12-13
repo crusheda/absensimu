@@ -36,7 +36,6 @@
     /* =====================================================
        1. THEME MANAGER
     ===================================================== */
-
     function getStoredTheme() {
         try {
             const theme = localStorage.getItem(STORAGE_THEME_KEY);
@@ -44,11 +43,17 @@
             if ([THEME_LIGHT, THEME_DARK].includes(theme)) {
                 return theme;
             }
+
+            // Default pengguna baru adalah Light Mode.
+            localStorage.setItem(STORAGE_THEME_KEY, THEME_LIGHT);
+
+            return THEME_LIGHT;
+
         } catch (error) {
             console.warn('Tidak dapat membaca preferensi tema:', error);
-        }
 
-        return null;
+            return THEME_LIGHT;
+        }
     }
 
     function getPreferredTheme() {
@@ -154,15 +159,16 @@
     | localStorage merupakan sumber preferensi utama.
     | Atribut HTML hanya mencerminkan preferensi tersebut.
     */
-
     function restoreTheme() {
         const savedTheme = getStoredTheme();
 
-        const theme = savedTheme || getPreferredTheme();
+        // Selalu gunakan tema tersimpan.
+        // Jika belum ada, getStoredTheme() akan mengembalikan light.
+        const theme = savedTheme || THEME_LIGHT;
 
         if (getCurrentTheme() !== theme) {
             applyTheme(theme, {
-                persist: false,
+                persist: true,
                 transition: false
             });
         } else {

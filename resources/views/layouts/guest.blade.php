@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="id" data-theme="light">
 
@@ -15,10 +16,40 @@
     {{-- Terapkan tema sebelum stylesheet dimuat --}}
     <script>
         (() => {
-            const savedTheme = localStorage.getItem('eabsensi-theme');
-            const theme = savedTheme === 'dark' ? 'dark' : 'light';
+            'use strict';
 
-            document.documentElement.setAttribute('data-theme', theme);
+            const KEY = 'eabsensi-theme';
+            const html = document.documentElement;
+
+            let theme = 'light';
+
+            try {
+                const savedTheme = localStorage.getItem(KEY);
+
+                if (savedTheme === 'light' || savedTheme === 'dark') {
+                    theme = savedTheme;
+                } else {
+                    // Default pengguna baru adalah Light Mode.
+                    localStorage.setItem(KEY, 'light');
+                }
+            } catch (error) {
+                theme = 'light';
+            }
+
+            html.setAttribute('data-theme', theme);
+
+            // Sinkronisasi warna browser dengan tema aktif.
+            const themeColor = theme === 'dark'
+                ? '#0c1425'
+                : '#f4f7fb';
+
+            const metaTheme = document.querySelector(
+                'meta[name="theme-color"]'
+            );
+
+            if (metaTheme) {
+                metaTheme.setAttribute('content', themeColor);
+            }
         })();
     </script>
 
