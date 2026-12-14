@@ -46,7 +46,7 @@
         const signal = lifecycle.signal;
         const $root = selector => $(root, selector);
 
-        const video = $root('#absensi-video');
+        let video = $root('#absensi-video');
         const canvas = $root('#absensi-canvas');
         const placeholder = $root('#camera-placeholder');
 
@@ -1434,6 +1434,159 @@
                     : 'none';
         }
 
+        /**
+         * Membuat elemen video baru.
+         *
+         * Penting untuk iOS WebKit:
+         * elemen video lama bisa mengalami kerusakan rendering
+         * setelah navigasi SPA meskipun MediaStream masih aktif.
+         */
+        function recreateCameraVideoElement() {
+            const oldVideo = video;
+
+            const newVideo = oldVideo.cloneNode(false);
+
+            newVideo.removeAttribute('src');
+
+            newVideo.autoplay = true;
+            newVideo.muted = true;
+            newVideo.playsInline = true;
+
+            newVideo.setAttribute('autoplay', '');
+            newVideo.setAttribute('muted', '');
+            newVideo.setAttribute('playsinline', '');
+            newVideo.setAttribute('webkit-playsinline', '');
+
+            newVideo.setAttribute('aria-label', 'Live camera absensi');
+
+            oldVideo.pause();
+
+            oldVideo.srcObject = null;
+
+            oldVideo.replaceWith(newVideo);
+
+            // Perbarui referensi yang digunakan seluruh fungsi kamera.
+            video = newVideo;
+
+            return newVideo;
+        }
+
+        /**
+         * Menunggu video benar-benar menghasilkan frame.
+         * Tidak cukup hanya memeriksa stream.active.
+         */
+        function waitForVideoReady(timeout = 7000) {
+            return new Promise((resolve, reject) => {
+                let finished = false;
+
+                const timer = setTimeout(() => {
+                    finish(
+                        new Error(
+                            'Kamera aktif tetapi preview belum menghasilkan gambar.'
+                        )
+                    );
+                }, timeout);
+
+                function cleanupListeners() {
+                    clearTimeout(timer);
+
+                    video.removeEventListener('loadedmetadata', check);
+                    video.removeEventListener('loadeddata', check);
+                    video.removeEventListener('canplay', check);
+                    video.removeEventListener('playing', check);
+                }
+
+                function finish(error = null) {
+                    if (finished) return;
+
+                    finished = true;
+
+                    cleanupListeners();
+
+                    if (error) {
+                        reject(error);
+                    } else {
+                        resolve(true);
+                    }
+                }
+
+                function check() {
+                    if (
+                        video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA &&
+                        video.videoWidth > 0 &&
+                        video.videoHeight > 0
+                    ) {
+                        finish();
+                    }
+                }
+
+                video.addEventListener('loadedmetadata', check);
+                video.addEventListener('loadeddata', check);
+                video.addEventListener('canplay', check);
+                video.addEventListener('playing', check);
+
+                check();
+            });
+        }
+
+        /**
+         * Memasang stream kamera ke elemen video.
+         *
+         * Menggunakan workaround WebKit:
+         * detach srcObject -> tunggu -> attach kembali -> play.
+         */
+        async function attachCameraStream(stream) {
+            if (!stream || !stream.active) {
+                throw new Error('Stream kamera tidak aktif.');
+            }
+
+            const track = stream.getVideoTracks()[0];
+
+            if (!track || track.readyState !== 'live') {
+                throw new Error('Track kamera tidak tersedia.');
+            }
+
+            video.autoplay = true;
+            video.muted = true;
+            video.playsInline = true;
+
+            video.setAttribute('autoplay', '');
+            video.setAttribute('muted', '');
+            video.setAttribute('playsinline', '');
+            video.setAttribute('webkit-playsinline', '');
+
+            // Lepaskan koneksi video sebelumnya.
+            try {
+                video.pause();
+                video.srcObject = null;
+            } catch (_) {}
+
+            // Beri waktu WebKit membersihkan video rendering layer.
+            await new Promise(resolve => setTimeout(resolve, 120));
+
+            // Pasang kembali stream.
+            video.srcObject = stream;
+
+            // Muted + playsinline memungkinkan inline autoplay.
+            await video.play();
+
+            // Pastikan sudah menghasilkan frame sungguhan.
+            await waitForVideoReady(7000);
+
+            if (
+                !stream.active ||
+                track.readyState !== 'live' ||
+                video.videoWidth <= 0 ||
+                video.videoHeight <= 0
+            ) {
+                throw new Error(
+                    'Kamera berhasil diakses tetapi gambar belum tersedia.'
+                );
+            }
+
+            return true;
+        }
+
         function waitForVideoReady(timeout = 10000) {
             return new Promise((resolve, reject) => {
                 let finished = false;
@@ -1633,15 +1786,9 @@
             updateSubmitState();
 
             try {
-                // Konfigurasi kamera mobile.
-                video.autoplay = true;
-                video.muted = true;
-                video.playsInline = true;
-
-                video.setAttribute('autoplay', '');
-                video.setAttribute('muted', '');
-                video.setAttribute('playsinline', '');
-                video.setAttribute('webkit-playsinline', '');
+                // Selalu gunakan elemen video baru setiap aktivasi.
+                // Ini mencegah penggunaan rendering layer WebKit yang lama.
+                recreateCameraVideoElement();
 
                 /*
                 * PENTING:
@@ -1687,8 +1834,47 @@
 
                 state.stream = stream;
 
-                // Pasang stream ke video dan tunggu frame sungguhan.
-                await attachCameraStream(stream);
+                // =====================================================
+                // TAHAP 1: AKTIFKAN PREVIEW NORMAL
+                // =====================================================
+
+                try {
+                    await attachCameraStream(stream);
+
+                } catch (firstError) {
+
+                    console.warn(
+                        '[Camera] Aktivasi pertama gagal. Menjalankan recovery WebKit.',
+                        firstError
+                    );
+
+                    // Pastikan halaman dan request masih valid.
+                    if (
+                        !instanceActive ||
+                        !root.isConnected ||
+                        requestId !== cameraRequestId
+                    ) {
+                        throw firstError;
+                    }
+
+                    const track = stream.getVideoTracks()[0];
+
+                    if (!stream.active || !track || track.readyState !== 'live') {
+                        throw firstError;
+                    }
+
+                    // =================================================
+                    // TAHAP 2: BUAT ULANG VIDEO RENDERING LAYER
+                    // =================================================
+
+                    recreateCameraVideoElement();
+
+                    await attachCameraStream(stream);
+
+                    console.info(
+                        '[Camera] Preview berhasil dipulihkan melalui recovery.'
+                    );
+                }
 
                 // Periksa ulang setelah proses video selesai.
                 if (

@@ -63,6 +63,7 @@
     <link rel="stylesheet" href="{{ asset('livewire/css/app.css') }}">
 
     {{-- E-Absensi Per Page CSS --}}
+    <link rel="stylesheet" href="{{ asset('livewire/css/pages/jadwal.css') }}">
     <link rel="stylesheet" href="{{ asset('livewire/css/pages/rekap.css') }}">
     <link rel="stylesheet" href="{{ asset('livewire/css/pages/absensi.css') }}">
 
@@ -371,6 +372,7 @@
 {{-- Cache busting agar versi JS terbaru dimuat --}}
 <script src="{{ asset('livewire/js/pages/absensi.js') }}?v={{ filemtime(public_path('livewire/js/pages/absensi.js')) }}"></script>
 
+<script src="{{ asset('livewire/js/pages/jadwal.js') }}"></script>
 <script src="{{ asset('livewire/js/pages/setting.js') }}"></script>
 
 @stack('scripts')

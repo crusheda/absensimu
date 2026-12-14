@@ -141,7 +141,14 @@
             </div>
 
             <div class="absensi-camera-frame" id="camera-frame">
-                <video id="absensi-video" autoplay muted playsinline></video>
+                <video
+                    id="absensi-video"
+                    autoplay
+                    muted
+                    playsinline
+                    webkit-playsinline
+                    aria-label="Live camera absensi"
+                ></video>
 
                 <img id="absensi-photo-preview" alt="Preview hasil foto absensi" hidden>
 

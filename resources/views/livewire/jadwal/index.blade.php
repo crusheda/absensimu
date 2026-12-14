@@ -334,7 +334,7 @@
     @endif
 
 </div>
-
+{{--
 @once
     @push('styles')
         <link rel="stylesheet" href="{{ asset('livewire/css/pages/jadwal.css') }}">
@@ -342,4 +342,4 @@
     @push('scripts')
         <script src="{{ asset('livewire/js/pages/jadwal.js') }}" defer></script>
     @endpush
-@endonce
+@endonce --}}
