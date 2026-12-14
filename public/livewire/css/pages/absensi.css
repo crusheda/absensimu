@@ -363,6 +363,7 @@
     line-height: 1.5;
 }
 
+
 /* =========================================================
    ABSENSI MODE
 ========================================================= */
@@ -378,26 +379,40 @@
     align-items: flex-start;
     flex-direction: column;
     gap: 6px;
+
     min-height: 110px;
     padding: 14px;
+
     border: 1px solid var(--absensi-border);
     border-radius: 14px;
+
     background: transparent;
     color: var(--absensi-text);
+
     text-align: left;
     cursor: pointer;
-    transition: border-color .15s ease, background .15s ease, transform .15s ease;
+
+    transition:
+        border-color .15s ease,
+        background .15s ease,
+        transform .15s ease,
+        opacity .15s ease;
 }
 
-.absensi-mode:hover {
-    transform: translateY(-1px);
-    border-color: var(--absensi-primary);
-    background: var(--absensi-primary-soft);
-}
-
+/* Hanya active yang mendapatkan tampilan terpilih. */
 .absensi-mode.active {
     border-color: var(--absensi-primary);
     background: var(--absensi-primary-soft);
+}
+
+/* Hover hanya untuk perangkat mouse.
+   Tidak memberikan tampilan seperti active. */
+@media (hover: hover) and (pointer: fine) {
+    .absensi-mode:not(:disabled):not(.active):hover {
+        transform: translateY(-1px);
+        border-color: var(--absensi-primary);
+        background: transparent;
+    }
 }
 
 /* =========================================================
@@ -419,20 +434,15 @@
 }
 
 /* =========================================================
-   MODE ABSENSI - DISABLED
+   MODE DISABLED
 ========================================================= */
 
-.absensi-mode:disabled {
+.absensi-mode:disabled,
+.absensi-mode.is-disabled {
     opacity: .42;
     cursor: not-allowed;
     transform: none;
     pointer-events: none;
-}
-
-.absensi-mode:disabled:hover {
-    border-color: var(--absensi-border);
-    background: transparent;
-    transform: none;
 }
 
 .absensi-mode > i {
@@ -449,6 +459,11 @@
 .absensi-mode > small {
     color: var(--absensi-muted);
     font-size: 10px;
+}
+
+/* Dark theme: hover tidak mengubah tampilan active. */
+html[data-theme="dark"] .absensi-mode:not(:disabled):not(.active):hover {
+    background: transparent;
 }
 
 /* =========================================================
@@ -829,9 +844,9 @@ html[data-theme="dark"] .absensi-keterangan-wrap textarea {
     color: var(--text-primary);
 }
 
-html[data-theme="dark"] .absensi-mode:hover {
+/* html[data-theme="dark"] .absensi-mode:hover {
     background: color-mix(in srgb, var(--primary) 7%, transparent);
-}
+} */
 
 html[data-theme="dark"] .absensi-map-legend {
     border-top-color: var(--border-color);

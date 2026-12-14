@@ -221,7 +221,7 @@
             </div>
 
             <div class="absensi-mode-grid">
-                <button type="button" class="absensi-mode active" data-mode="berangkat">
+                <button type="button" class="absensi-mode" data-mode="berangkat">
                     <i class="bi bi-box-arrow-in-right"></i>
                     <span>Berangkat</span>
                     <small>Absensi masuk</small>
