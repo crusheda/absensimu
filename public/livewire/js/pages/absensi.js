@@ -833,8 +833,50 @@
                 return;
             }
 
+            // =====================================================
+            // STATUS JADWAL DINAS
+            // =====================================================
+
             const jadwal = data.jadwal;
             const shift = data.shift;
+
+            const now = getJakartaNow();
+            const dayNumber = Number(now.dateKey.slice(-2));
+            const dayField = `tgl${dayNumber}`;
+
+            // Kode jadwal khusus libur dan cuti.
+            // Mengikuti mapping pada controller Absensi lama.
+            const scheduleTypeMap = {
+                L: 'Libur',
+                C: 'Cuti Tahunan',
+                CM: 'Cuti Melahirkan',
+                CU: 'Cuti Umroh',
+                CH: 'Cuti Haji',
+                CD: 'Cuti di Luar Tanggungan',
+            };
+
+            const scheduleCode = jadwal?.[dayField]
+                ? String(jadwal[dayField]).trim().toUpperCase()
+                : null;
+
+            const specialSchedule = scheduleTypeMap[scheduleCode] || null;
+
+            // Shift 00:00 - 00:00 juga merupakan penanda libur.
+            const zeroShift = Boolean(
+                shift &&
+                parseTimeMinutes(shift.berangkat) === 0 &&
+                parseTimeMinutes(shift.pulang) === 0
+            );
+
+            // Pegawai benar-benar mempunyai shift kerja.
+            const hasWorkingShift = Boolean(
+                jadwal &&
+                Number(jadwal.progress) === 3 &&
+                shift &&
+                !zeroShift &&
+                parseTimeMinutes(shift.berangkat) !== null &&
+                parseTimeMinutes(shift.pulang) !== null
+            );
 
             // Status jadwal.
             if (!jadwal) {
@@ -844,6 +886,7 @@
                     panel.scheduleDetail,
                     'Silakan hubungi Administrator Jadwal'
                 );
+
             } else if (Number(jadwal.progress) === 2) {
                 setText(panel.schedule, 'Menunggu validasi');
 
@@ -851,28 +894,58 @@
                     panel.scheduleDetail,
                     'Jadwal belum divalidasi Kepegawaian'
                 );
-            } else if (Number(jadwal.progress) === 3) {
+
+            } else if (Number(jadwal.progress) !== 3) {
                 setText(
                     panel.schedule,
-                    shift?.shift || 'Jadwal tersedia'
+                    'Jadwal belum tersedia'
                 );
 
                 setText(
                     panel.scheduleDetail,
-                    shift
-                        ? `Masuk ${formatTime(shift.berangkat)} · Pulang ${formatTime(shift.pulang)}`
-                        : ''
+                    'Jadwal belum divalidasi atau diverifikasi'
                 );
+
+            } else if (specialSchedule || zeroShift) {
+                const scheduleLabel = specialSchedule || 'Libur';
+
+                setText(
+                    panel.schedule,
+                    `Jadwal Hari Ini adalah ${scheduleLabel}`
+                );
+
+                setText(
+                    panel.scheduleDetail,
+                    'Tidak ada kewajiban absensi shift hari ini'
+                );
+
+            } else if (hasWorkingShift) {
+                setText(
+                    panel.schedule,
+                    shift.shift || 'Jadwal Shift'
+                );
+
+                setText(
+                    panel.scheduleDetail,
+                    `Masuk ${formatTime(shift.berangkat)} · Pulang ${formatTime(shift.pulang)}`
+                );
+
             } else {
-                setText(panel.schedule, 'Jadwal belum tersedia');
+                setText(
+                    panel.schedule,
+                    'Tidak ada shift kerja'
+                );
 
                 setText(
                     panel.scheduleDetail,
-                    'Silakan hubungi Administrator Jadwal'
+                    'Hari ini tidak termasuk jadwal shift kerja'
                 );
             }
 
-            // Status kehadiran.
+            // =====================================================
+            // STATUS KEHADIRAN
+            // =====================================================
+
             const show = data.show;
             const showMalam = data.showMalam;
             const ijin = data.ijin;
@@ -900,6 +973,7 @@
 
                 attendanceDetail =
                     ijin.keterangan || 'Pengajuan izin sudah tersimpan';
+
             } else if (oncall) {
                 setText(
                     panel.attendance,
@@ -909,6 +983,7 @@
                 attendanceDetail = oncall.tgl_in
                     ? `Waktu masuk ${formatTime(oncall.tgl_in)}`
                     : 'Data on-call sudah ditemukan';
+
             } else if (openOvernight) {
                 setText(
                     panel.attendance,
@@ -917,6 +992,7 @@
 
                 attendanceDetail =
                     `Masuk ${formatTime(showMalam.tgl_in)} · Shift malam`;
+
             } else if (openToday) {
                 setText(
                     panel.attendance,
@@ -925,6 +1001,7 @@
 
                 attendanceDetail =
                     `Masuk ${formatTime(show.tgl_in)} · Belum absen pulang`;
+
             } else if (completedToday) {
                 setText(
                     panel.attendance,
@@ -933,6 +1010,26 @@
 
                 attendanceDetail =
                     `Masuk ${formatTime(show.tgl_in)} · Pulang ${formatTime(show.tgl_out)}`;
+
+            } else if (specialSchedule || zeroShift) {
+                // Libur dan cuti bukan berarti pegawai belum absen.
+                setText(
+                    panel.attendance,
+                    `Tidak ada kewajiban absensi · ${specialSchedule || 'Libur'}`
+                );
+
+                attendanceDetail =
+                    'Hari ini bukan hari kerja shift. Tidak diperlukan absensi.';
+
+            } else if (!hasWorkingShift) {
+                setText(
+                    panel.attendance,
+                    'Tidak ada jadwal absensi'
+                );
+
+                attendanceDetail =
+                    'Hari ini tidak terdapat jadwal shift kerja.';
+
             } else {
                 setText(
                     panel.attendance,
@@ -940,7 +1037,7 @@
                 );
 
                 attendanceDetail =
-                    'Belum ditemukan data absensi masuk hari ini';
+                    'Jadwal shift tersedia, tetapi belum ditemukan data absensi masuk.';
             }
 
             setText(
@@ -2559,14 +2656,27 @@
                 return;
             }
 
+            const button = root.querySelector(
+                `[data-mode="${mode}"]`
+            );
+
+            // Jangan proses klik jika tombol tidak ditemukan
+            // atau secara native sedang disabled.
+            if (!button || button.disabled) {
+                return;
+            }
+
             const availability = getModeAvailability();
 
-            // Jangan izinkan pemilihan mode yang sedang disabled.
-            // Pengecualian untuk pemanggilan awal saat reset.
-            if (
-                !availability[mode] &&
-                mode !== state.mode
-            ) {
+            // Validasi ulang ketersediaan mode.
+            if (!availability[mode]) {
+                syncModeButtons();
+                updateSubmitState();
+                return;
+            }
+
+            // Jangan melakukan apa pun jika mode sudah terpilih.
+            if (state.mode === mode) {
                 return;
             }
 
@@ -2939,7 +3049,16 @@
         root.querySelectorAll('[data-mode]').forEach(button => {
             button.addEventListener(
                 'click',
-                () => updateMode(button.dataset.mode),
+                event => {
+                    // Pengamanan tambahan.
+                    if (button.disabled) {
+                        event.preventDefault();
+                        event.stopImmediatePropagation();
+                        return;
+                    }
+
+                    updateMode(button.dataset.mode);
+                },
                 { signal }
             );
         });

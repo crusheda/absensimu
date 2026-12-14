@@ -426,6 +426,7 @@
     opacity: .42;
     cursor: not-allowed;
     transform: none;
+    pointer-events: none;
 }
 
 .absensi-mode:disabled:hover {
