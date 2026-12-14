@@ -1376,6 +1376,12 @@
                 hasWorkingShift
             );
 
+            const withinAbsensiRadius = Boolean(
+                state.distance !== null &&
+                Number.isFinite(Number(state.distance)) &&
+                Number(state.distance) <= 30
+            );
+
             // -------------------------------------------------
             // BERANGKAT
             // -------------------------------------------------
@@ -1388,6 +1394,7 @@
             const canBerangkat = Boolean(
                 approvedSchedule &&
                 !anyAttendance &&
+                withinAbsensiRadius &&
                 isShiftStartReached(shift)
             );
 
@@ -1408,6 +1415,7 @@
 
             const canPulang = Boolean(
                 openAttendance &&
+                withinAbsensiRadius &&
                 isPulangTimeReached(activeAttendance, shift)
             );
 
