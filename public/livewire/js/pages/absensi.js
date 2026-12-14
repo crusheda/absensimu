@@ -1,63 +1,98 @@
 (() => {
     'use strict';
 
-    // Menyimpan cleanup instance Absensi yang sedang aktif.
     let activeAbsensiCleanup = null;
+    let restarting = false;
 
-    function initializeAbsensi() {
+    const $ = (root, selector) => root?.querySelector(selector) ?? null;
 
+    const setText = (element, value) => {
+        if (element) element.textContent = value ?? '';
+    };
+
+    function restartAbsensi() {
         const root = document.getElementById('absensi-app');
 
-        if (!root) {
-            return;
-        }
+        if (!root || restarting) return;
 
-        // Jangan inisialisasi ulang instance yang memang masih aktif.
-        if (root.dataset.initialized === '1') {
-            return;
-        }
+        restarting = true;
 
-        // Bersihkan instance sebelumnya jika Livewire mengembalikan DOM lain.
         if (activeAbsensiCleanup) {
-            activeAbsensiCleanup();
+            const cleanup = activeAbsensiCleanup;
             activeAbsensiCleanup = null;
+            cleanup();
         }
 
-        root.dataset.initialized = '1';
+        root.dataset.initialized = '0';
 
-        // Semua listener halaman ini bisa dilepas saat navigasi Livewire.
-        const lifecycleController = new AbortController();
-        const lifecycleSignal = lifecycleController.signal;
+        requestAnimationFrame(() => {
+            restarting = false;
+            initializeAbsensi();
+        });
+    }
 
-        const $ = (selector) => root.querySelector(selector);
+    function initializeAbsensi() {
+        const root = document.getElementById('absensi-app');
 
-        const video = $('#absensi-video');
-        const canvas = $('#absensi-canvas');
-        const placeholder = $('#camera-placeholder');
+        if (!root || root.dataset.initialized === '1') return;
 
-        const gpsStatus = $('#gps-status');
-        const gpsDistance = $('#gps-distance');
-        const cameraStatus = $('#camera-status');
-        const cameraDescription = $('#camera-description');
+        if (activeAbsensiCleanup) {
+            const cleanup = activeAbsensiCleanup;
+            activeAbsensiCleanup = null;
+            cleanup();
+        }
 
-        const submitButton = $('#btn-submit');
-        const submitLabel = $('#submit-label');
-        const feedback = $('#absensi-feedback');
+        const lifecycle = new AbortController();
+        const signal = lifecycle.signal;
+        const $root = selector => $(root, selector);
 
-        const statusPanel = {
-            badge: $('#absensi-overall-badge'),
+        const video = $root('#absensi-video');
+        const canvas = $root('#absensi-canvas');
+        const placeholder = $root('#camera-placeholder');
 
-            radius: $('#absensi-radius-message'),
-            radiusDetail: $('#absensi-radius-detail'),
+        const gpsStatus = $root('#gps-status');
+        const gpsDistance = $root('#gps-distance');
 
-            schedule: $('#absensi-schedule-message'),
-            scheduleDetail: $('#absensi-schedule-detail'),
+        const cameraStatus = $root('#camera-status');
+        const cameraDescription = $root('#camera-description');
 
-            attendance: $('#absensi-attendance-message'),
-            attendanceDetail: $('#absensi-attendance-detail'),
+        const submitButton = $root('#btn-submit');
+        const submitLabel = $root('#submit-label');
+        const feedback = $root('#absensi-feedback');
 
-            summary: $('#absensi-server-message'),
-            summaryText: $('#absensi-server-message-text'),
+        const photoPreview = $root('#absensi-photo-preview');
+        const photoStatus = $root('#photo-status');
+        const cameraFrame = $root('#camera-frame');
+
+        const captureButton = $root('#btn-capture');
+        const retakeButton = $root('#btn-retake');
+
+        const cameraStartButton = $root('#btn-camera-start');
+        const cameraSwitchButton = $root('#btn-camera-switch');
+        const cameraMirrorButton = $root('#btn-camera-mirror');
+
+        const mapElement = $root('#absensi-map');
+        const mapStatus = $root('#map-live-status');
+
+        const modeDescription = $root('#selected-info span');
+        const descriptionInput = $root('#absensi-keterangan');
+        const descriptionWrap = $root('#keterangan-wrap');
+        const characterCounter = $root('#keterangan-counter');
+
+        const panel = {
+            badge: $root('#absensi-overall-badge'),
+
+            radius: $root('#absensi-radius-message'),
+            radiusDetail: $root('#absensi-radius-detail'),
+
+            schedule: $root('#absensi-schedule-message'),
+            scheduleDetail: $root('#absensi-schedule-detail'),
+
+            attendance: $root('#absensi-attendance-message'),
+            attendanceDetail: $root('#absensi-attendance-detail'),
+
+            summary: $root('#absensi-server-message'),
+            summaryText: $root('#absensi-server-message-text'),
         };
 
         const officeLat = Number(root.dataset.officeLat);
@@ -65,91 +100,206 @@
 
         const endpoints = {
             init: root.dataset.initUrl,
+
             validateBerangkat: root.dataset.validateBerangkat,
             validatePulang: root.dataset.validatePulang,
             validateIjin: root.dataset.validateIjin,
+
             berangkat: root.dataset.submitBerangkat,
             pulang: root.dataset.submitPulang,
             ijin: root.dataset.submitIjin,
             dinasLuar: root.dataset.submitDinasLuar,
         };
 
-        const csrf = document.querySelector('meta[name="csrf-token"]')?.content ?? '';
+        const csrf =
+            document.querySelector('meta[name="csrf-token"]')?.content ?? '';
 
-        const photoPreview = $('#absensi-photo-preview');
-        const photoStatus = $('#photo-status');
-        const cameraFrame = $('#camera-frame');
-        const captureButton = $('#btn-capture');
-        const retakeButton = $('#btn-retake');
+        const descriptions = {
+            berangkat:
+                'Pastikan Anda berada di area absensi sebelum mengirim Berangkat.',
 
-        const state = {
-            mode: 'berangkat',
-            stream: null,
-            cameraFacing: 'user',
-            mirror: true,
-            cameraReady: false,
-            gpsReady: false,
-            latitude: null,
-            longitude: null,
-            accuracy: null,
-            distance: null,
-            watchId: null,
-            submitting: false,
-            initLoaded: false,
-            serverState: null,
-            capturedImage: null,
-            map: null,
-            userMarker: null,
-            accuracyCircle: null,
-            officeMarker: null,
-            officeCircle: null,
-            hasCenteredOnUser: false,
-            initLoading: false,
-            initFailed: false,
+            pulang:
+                'Pastikan data absensi masuk Anda tersedia dan sudah memasuki waktu pulang.',
+
+            ijin:
+                'Pengajuan ijin wajib menyertakan foto dan keterangan.',
+
+            'dinas-luar':
+                'Pengajuan Dinas Luar wajib menyertakan foto dan keterangan.',
         };
 
-        const modeDescriptions = {
-            berangkat: 'Pastikan Anda berada di area absensi sebelum mengirim Berangkat.',
-            pulang: 'Pastikan data absensi masuk Anda tersedia dan sudah memasuki waktu pulang.',
-            ijin: 'Pengajuan ijin wajib menyertakan foto dan keterangan.',
-            'dinas-luar': 'Pengajuan Dinas Luar wajib menyertakan foto dan keterangan.',
-        };
-
-        const submitLabels = {
+        const labels = {
             berangkat: 'Kirim Absensi Berangkat',
             pulang: 'Kirim Absensi Pulang',
             ijin: 'Kirim Pengajuan Ijin',
             'dinas-luar': 'Kirim Pengajuan Dinas Luar',
         };
 
-        function showAbsensiAlert(response, type = 'warning') {
-            if (typeof Swal === 'undefined') {
-                console.error('SweetAlert2 belum dimuat.', response);
-                alert(response.message || 'Terjadi kendala pada proses absensi.');
-                return;
+        const state = {
+            mode: 'berangkat',
+
+            stream: null,
+            cameraFacing: 'user',
+            mirror: true,
+            cameraReady: false,
+
+            gpsReady: false,
+            latitude: null,
+            longitude: null,
+            accuracy: null,
+            distance: null,
+            watchId: null,
+
+            submitting: false,
+
+            initLoaded: false,
+            initLoading: false,
+            initFailed: false,
+
+            serverState: null,
+
+            capturedImage: null,
+
+            map: null,
+            userMarker: null,
+            accuracyCircle: null,
+            officeMarker: null,
+            officeCircle: null,
+            hasCenteredOnUser: false,
+        };
+
+        let clockInterval = null;
+        let pageHideHandler = null;
+        let instanceActive = true;
+
+        const initController = new AbortController();
+
+        const required = [
+            video,
+            canvas,
+            placeholder,
+            gpsStatus,
+            gpsDistance,
+            cameraStatus,
+            cameraDescription,
+            submitButton,
+            submitLabel,
+            feedback,
+            photoPreview,
+            photoStatus,
+            cameraFrame,
+            captureButton,
+            retakeButton,
+            panel.badge,
+            panel.radius,
+            panel.radiusDetail,
+            panel.schedule,
+            panel.scheduleDetail,
+            panel.attendance,
+            panel.attendanceDetail,
+            panel.summary,
+            panel.summaryText,
+        ];
+
+        if (required.some(element => !element)) {
+            console.error(
+                'Absensi tidak dapat diinisialisasi: elemen HTML wajib tidak ditemukan.'
+            );
+            return;
+        }
+
+        root.dataset.initialized = '1';
+
+        // =====================================================
+        // CLEANUP LIFECYCLE
+        // =====================================================
+
+        function cleanup() {
+            if (!instanceActive) return;
+
+            instanceActive = false;
+
+            lifecycle.abort();
+            initController.abort();
+
+            if (pageHideHandler) {
+                window.removeEventListener(
+                    'pagehide',
+                    pageHideHandler
+                );
             }
 
-            Swal.fire({
-                icon: type,
-                title: response.title || 'Informasi Absensi',
-                html: `
-                    <div class="text-start">
-                        <p>${response.message || 'Terjadi kendala pada proses absensi.'}</p>
-                        ${response.detail ? `<p>${response.detail}</p>` : ''}
-                        ${response.remaining ? `
-                            <div class="alert alert-info mb-0">
-                                ${response.remaining}
-                            </div>
-                        ` : ''}
-                    </div>
-                `,
-                confirmButtonText: 'Mengerti',
-                buttonsStyling: false,
-                customClass: {
-                    confirmButton: 'btn btn-primary'
+            if (clockInterval !== null) {
+                clearInterval(clockInterval);
+                clockInterval = null;
+            }
+
+            if (state.watchId !== null && navigator.geolocation) {
+                navigator.geolocation.clearWatch(state.watchId);
+                state.watchId = null;
+            }
+
+            if (state.stream) {
+                state.stream.getTracks().forEach(track => track.stop());
+                state.stream = null;
+            }
+
+            try {
+                video.pause();
+            } catch (_) {}
+
+            video.srcObject = null;
+
+            state.cameraReady = false;
+            state.capturedImage = null;
+
+            cameraFrame.classList.remove('is-captured');
+
+            placeholder.hidden = false;
+
+            setText(cameraStatus, 'Belum aktif');
+            setText(cameraDescription, 'Menunggu izin kamera');
+
+            photoPreview.hidden = true;
+            photoPreview.removeAttribute('src');
+
+            setText(
+                photoStatus,
+                'Belum ada foto. Aktifkan kamera dan tekan tombol Jepret Foto.'
+            );
+
+            captureButton.disabled = true;
+            retakeButton.hidden = true;
+
+            if (state.map) {
+                try {
+                    state.map.off();
+                    state.map.remove();
+                } catch (error) {
+                    console.warn(
+                        'Gagal membersihkan peta Absensi:',
+                        error
+                    );
                 }
-            });
+
+                if (window.__eabsensiLeafletMap === state.map) {
+                    window.__eabsensiLeafletMap = null;
+                }
+
+                state.map = null;
+            }
+
+            if (root.dataset.initialized === '1') {
+                root.dataset.initialized = '0';
+            }
         }
+
+        // Cleanup didaftarkan sebelum GPS, kamera, dan Leaflet berjalan.
+        activeAbsensiCleanup = cleanup;
+
+        // =====================================================
+        // FEEDBACK DAN ALERT
+        // =====================================================
 
         function showFeedback(message, type = 'info') {
             feedback.hidden = false;
@@ -162,476 +312,1032 @@
             feedback.textContent = '';
         }
 
-        /**
-         * Mengubah tampilan ringkasan pesan absensi.
-         */
-        function setAbsensiMessage(message, type = 'info') {
-            statusPanel.summary.className = `absensi-message-summary is-${type}`;
-            statusPanel.summaryText.textContent = message;
+        function setMessage(message, type = 'info') {
+            panel.summary.className =
+                `absensi-message-summary is-${type}`;
+
+            panel.summaryText.textContent = message;
+        }
+
+        function showAlert(response, type = 'warning') {
+            if (typeof Swal === 'undefined') {
+                alert(
+                    response?.message ||
+                    'Terjadi kendala pada proses absensi.'
+                );
+
+                return;
+            }
+
+            Swal.fire({
+                icon: type,
+                title: response?.title || 'Informasi Absensi',
+
+                html: `
+                    <div class="text-start">
+                        <p>
+                            ${response?.message || 'Terjadi kendala pada proses absensi.'}
+                        </p>
+
+                        ${
+                            response?.detail
+                                ? `<p>${response.detail}</p>`
+                                : ''
+                        }
+
+                        ${
+                            response?.remaining
+                                ? `
+                                    <div class="alert alert-info mb-0">
+                                        ${response.remaining}
+                                    </div>
+                                `
+                                : ''
+                        }
+                    </div>
+                `,
+
+                confirmButtonText: 'Mengerti',
+                buttonsStyling: false,
+
+                customClass: {
+                    confirmButton: 'btn btn-primary',
+                },
+            });
         }
 
         /**
-         * Format jam dari data server.
+         * SweetAlert khusus untuk keberhasilan transaksi Absensi.
          */
-        function formatAbsensiTime(value) {
+        function showSuccessAbsensiAlert(result) {
+            const action = result.action || state.mode;
+
+            const configurations = {
+                berangkat: {
+                    icon: 'success',
+                    title: 'Absensi Berangkat Berhasil!',
+                    badge: 'ABSENSI MASUK TERCATAT',
+                    color: '#16a34a',
+                    emoji: '✓',
+                },
+
+                pulang: {
+                    icon: 'success',
+                    title: 'Absensi Pulang Berhasil!',
+                    badge: 'ABSENSI PULANG TERCATAT',
+                    color: '#2563eb',
+                    emoji: '✓',
+                },
+
+                ijin: {
+                    icon: 'success',
+                    title: 'Pengajuan Ijin Berhasil!',
+                    badge: 'PENGAJUAN IJIN TERSIMPAN',
+                    color: '#7c3aed',
+                    emoji: '✓',
+                },
+
+                'dinas-luar': {
+                    icon: 'success',
+                    title: 'Pengajuan Dinas Luar Berhasil!',
+                    badge: 'DINAS LUAR TERCATAT',
+                    color: '#0891b2',
+                    emoji: '✓',
+                },
+            };
+
+            const config = configurations[action] || configurations.berangkat;
+
+            if (typeof Swal === 'undefined') {
+                alert(result.message || config.title);
+                return Promise.resolve();
+            }
+
+            const detail = result.detail || '';
+            const message = result.message || config.title;
+            const occurredAt = result.occurred_at || '';
+
+            return Swal.fire({
+                icon: config.icon,
+                title: result.title || config.title,
+
+                html: `
+                    <div class="absensi-swal-content">
+
+                        <div class="absensi-swal-success-icon"
+                            style="--absensi-swal-accent: ${config.color}">
+                            <span>${config.emoji}</span>
+                        </div>
+
+                        <div class="absensi-swal-badge"
+                            style="--absensi-swal-accent: ${config.color}">
+                            ${config.badge}
+                        </div>
+
+                        <p class="absensi-swal-message">
+                            ${escapeHtml(message)}
+                        </p>
+
+                        ${
+                            detail
+                                ? `
+                                    <div class="absensi-swal-detail">
+                                        ${escapeHtml(detail)}
+                                    </div>
+                                `
+                                : ''
+                        }
+
+                        ${
+                            occurredAt
+                                ? `
+                                    <div class="absensi-swal-time">
+                                        <i class="bi bi-clock"></i>
+                                        ${escapeHtml(occurredAt)}
+                                    </div>
+                                `
+                                : ''
+                        }
+
+                    </div>
+                `,
+
+                confirmButtonText: `
+                    <i class="bi bi-check-circle me-1"></i>
+                    Mengerti
+                `,
+
+                buttonsStyling: false,
+
+                customClass: {
+                    popup: 'absensi-swal-popup',
+                    title: 'absensi-swal-title',
+                    htmlContainer: 'absensi-swal-html',
+                    confirmButton: 'absensi-swal-confirm',
+                },
+
+                showConfirmButton: true,
+                allowOutsideClick: false,
+                allowEscapeKey: true,
+                heightAuto: false,
+            });
+        }
+
+        /**
+         * Escape HTML untuk mencegah konten respons server
+         * diperlakukan sebagai markup HTML.
+         */
+        function escapeHtml(value) {
+            return String(value ?? '').replace(/[&<>"']/g, character => ({
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#039;',
+            })[character]);
+        }
+
+        // =====================================================
+        // HELPER
+        // =====================================================
+
+        function formatTime(value) {
             if (!value) return '-';
 
-            const match = String(value).match(/(?:T|\s)(\d{2}:\d{2})/);
+            const match = String(value).match(
+                /(?:T|\s)(\d{2}:\d{2})/
+            );
 
             return match ? `${match[1]} WIB` : String(value);
         }
 
-        /**
-         * Memperbarui seluruh informasi status absensi.
-         */
-        function updateAbsensiStatus() {
-            const data = state.serverState;
+        function formatDistance(value) {
+            const distance = Number(value);
 
-            // --------------------------------------------------
-            // FORMAT JARAK
-            // --------------------------------------------------
+            if (!Number.isFinite(distance)) return '-';
 
-            const formatDistance = (distance) => {
-                const value = Number(distance);
+            return distance > 1000
+                ? `${(distance / 1000).toFixed(2).replace('.', ',')} km`
+                : `${Math.round(distance)} meter`;
+        }
 
-                if (!Number.isFinite(value)) {
-                    return '-';
-                }
+        function updateClock() {
+            const clock = $root('#absensi-clock');
 
-                if (value > 1000) {
-                    return `${(value / 1000).toFixed(2).replace('.', ',')} km`;
-                }
+            if (!clock) return;
 
-                return `${Math.round(value)} meter`;
-            };
+            clock.textContent =
+                new Date().toLocaleTimeString('id-ID', {
+                    hour12: false,
+                    timeZone: 'Asia/Jakarta',
+                }) + ' WIB';
+        }
 
-            const currentDistance = state.distance !== null
-                ? formatDistance(state.distance)
-                : null;
+        function calculateDistance(lat1, lng1, lat2, lng2) {
+            const rad = value => value * Math.PI / 180;
 
-            // --------------------------------------------------
-            // STATUS GPS DAN RADIUS
-            // --------------------------------------------------
+            const dLat = rad(lat2 - lat1);
+            const dLng = rad(lng2 - lng1);
 
-            if (!state.gpsReady) {
-                statusPanel.radius.textContent = 'GPS belum tersedia';
-                statusPanel.radiusDetail.textContent = 'Aktifkan izin lokasi perangkat';
-            } else if (state.distance === null) {
-                statusPanel.radius.textContent = 'Jarak belum diketahui';
-                statusPanel.radiusDetail.textContent =
-                    `Akurasi ±${Math.round(state.accuracy || 0)} meter`;
-            } else if (state.distance <= 30) {
-                statusPanel.radius.textContent = 'Dalam radius absensi';
-                statusPanel.radiusDetail.textContent =
-                    `${currentDistance} dari rumah sakit · Akurasi ±${Math.round(state.accuracy || 0)} meter`;
-            } else {
-                statusPanel.radius.textContent = 'Di luar radius absensi';
-                statusPanel.radiusDetail.textContent =
-                    `${currentDistance} dari rumah sakit · Melebihi batas 30 meter`;
-            }
+            const a =
+                Math.sin(dLat / 2) ** 2 +
+                Math.cos(rad(lat1)) *
+                Math.cos(rad(lat2)) *
+                Math.sin(dLng / 2) ** 2;
 
-            // --------------------------------------------------
-            // STATUS SERVER
-            // --------------------------------------------------
+            return Math.round(
+                6371000 *
+                2 *
+                Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
+            );
+        }
 
-            if (state.initLoading) {
-                statusPanel.badge.textContent = 'MEMUAT';
-                statusPanel.schedule.textContent = 'Memeriksa jadwal...';
-                statusPanel.scheduleDetail.textContent = 'Menghubungi server';
-                statusPanel.attendance.textContent = 'Memeriksa absensi...';
-                statusPanel.attendanceDetail.textContent = 'Mengambil data kehadiran';
+        // =====================================================
+        // LEAFLET MAP
+        // =====================================================
 
-                setAbsensiMessage('Sedang memeriksa status absensi Anda...', 'info');
+        function initializeMap() {
+            if (!mapElement) return;
+
+            if (!window.L) {
+                setText(mapStatus, 'PETA TIDAK TERSEDIA');
+
+                showFeedback(
+                    'Library peta Leaflet gagal dimuat. GPS dan validasi tetap dijalankan.',
+                    'warning'
+                );
+
                 return;
             }
 
-            if (state.initFailed) {
-                statusPanel.badge.textContent = 'GAGAL';
-                statusPanel.schedule.textContent = 'Tidak dapat dimuat';
-                statusPanel.scheduleDetail.textContent = 'Periksa koneksi internet';
-                statusPanel.attendance.textContent = 'Tidak dapat dimuat';
-                statusPanel.attendanceDetail.textContent = 'Status belum dapat diverifikasi';
+            try {
+                // Bersihkan instance Leaflet lama.
+                if (window.__eabsensiLeafletMap) {
+                    try {
+                        window.__eabsensiLeafletMap.off();
+                        window.__eabsensiLeafletMap.remove();
+                    } catch (_) {}
 
-                setAbsensiMessage(
+                    window.__eabsensiLeafletMap = null;
+                }
+
+                if (mapElement._leaflet_id) {
+                    delete mapElement._leaflet_id;
+                }
+
+                state.map = L.map(mapElement, {
+                    zoomControl: true,
+                    scrollWheelZoom: false,
+                    doubleClickZoom: false,
+                    dragging: true,
+                    tap: true,
+                });
+
+                window.__eabsensiLeafletMap = state.map;
+
+                L.tileLayer(
+                    'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+                    {
+                        maxZoom: 20,
+                        attribution: '&copy; OpenStreetMap contributors',
+                    }
+                ).addTo(state.map);
+
+                if (
+                    Number.isFinite(officeLat) &&
+                    Number.isFinite(officeLng) &&
+                    officeLat !== 0 &&
+                    officeLng !== 0
+                ) {
+                    const office = [officeLat, officeLng];
+
+                    state.officeMarker = L.marker(office)
+                        .addTo(state.map)
+                        .bindPopup(
+                            '<strong>Lokasi Absensi Rumah Sakit</strong>'
+                        );
+
+                    state.officeCircle = L.circle(office, {
+                        radius: 30,
+                        color: '#dc2626',
+                        weight: 2,
+                        fillColor: '#ef4444',
+                        fillOpacity: 0.13,
+                    }).addTo(state.map);
+
+                    state.map.setView(office, 17);
+                } else {
+                    state.map.setView(
+                        [-7.677851, 110.839685],
+                        17
+                    );
+                }
+
+                state.map.whenReady(() => {
+                    if (instanceActive && state.map) {
+                        state.map.invalidateSize();
+                    }
+                });
+            } catch (error) {
+                console.error(
+                    'Gagal menginisialisasi peta Absensi:',
+                    error
+                );
+
+                try {
+                    state.map?.remove();
+                } catch (_) {}
+
+                state.map = null;
+                window.__eabsensiLeafletMap = null;
+
+                setText(mapStatus, 'PETA TIDAK TERSEDIA');
+
+                showFeedback(
+                    'Peta lokasi tidak dapat dimuat. GPS dan validasi absensi tetap dijalankan.',
+                    'warning'
+                );
+            }
+        }
+
+        function updateLiveMap() {
+            if (
+                !instanceActive ||
+                !state.map ||
+                state.latitude === null ||
+                state.longitude === null
+            ) {
+                return;
+            }
+
+            const position = [
+                state.latitude,
+                state.longitude,
+            ];
+
+            try {
+                if (!state.userMarker) {
+                    const icon = L.divIcon({
+                        className: 'absensi-user-marker',
+
+                        html: `
+                            <span class="absensi-user-marker-pulse"></span>
+                            <span class="absensi-user-marker-dot"></span>
+                        `,
+
+                        iconSize: [26, 26],
+                        iconAnchor: [13, 13],
+                    });
+
+                    state.userMarker = L.marker(position, {
+                        icon,
+                        zIndexOffset: 1000,
+                    })
+                        .addTo(state.map)
+                        .bindPopup('<strong>Posisi GPS Anda</strong>');
+                } else {
+                    state.userMarker.setLatLng(position);
+                }
+
+                if (!state.accuracyCircle) {
+                    state.accuracyCircle = L.circle(position, {
+                        radius: Math.max(state.accuracy || 0, 5),
+                        color: '#2563eb',
+                        weight: 1,
+                        fillColor: '#3b82f6',
+                        fillOpacity: 0.10,
+                    }).addTo(state.map);
+                } else {
+                    state.accuracyCircle.setLatLng(position);
+
+                    state.accuracyCircle.setRadius(
+                        Math.max(state.accuracy || 0, 5)
+                    );
+                }
+
+                if (!state.hasCenteredOnUser) {
+                    state.map.setView(position, 18);
+                    state.hasCenteredOnUser = true;
+                }
+
+                if (mapStatus) {
+                    mapStatus.innerHTML = '<span></span> GPS LIVE';
+                }
+            } catch (error) {
+                console.warn(
+                    'Gagal memperbarui peta GPS:',
+                    error
+                );
+
+                setText(mapStatus, 'PETA TIDAK TERSEDIA');
+            }
+        }
+
+        // =====================================================
+        // STATUS ABSENSI
+        // =====================================================
+
+        function updateAbsensiStatus() {
+            const data = state.serverState;
+
+            // Status radius GPS.
+            if (state.gpsReady) {
+                setText(
+                    panel.radius,
+                    state.distance === null
+                        ? 'Jarak belum diketahui'
+                        : state.distance <= 30
+                            ? 'Dalam radius absensi'
+                            : 'Di luar radius absensi'
+                );
+
+                setText(
+                    panel.radiusDetail,
+                    state.distance === null
+                        ? `Akurasi ±${Math.round(state.accuracy || 0)} meter`
+                        : `${formatDistance(state.distance)} dari rumah sakit · Akurasi ±${Math.round(state.accuracy || 0)} meter`
+                );
+            } else {
+                setText(panel.radius, 'GPS belum tersedia');
+                setText(
+                    panel.radiusDetail,
+                    'Aktifkan izin lokasi perangkat'
+                );
+            }
+
+            // Status loading server.
+            if (state.initLoading) {
+                setText(panel.badge, 'MEMUAT');
+                setText(panel.schedule, 'Memeriksa jadwal...');
+                setText(panel.scheduleDetail, 'Menghubungi server');
+                setText(panel.attendance, 'Memeriksa absensi...');
+                setText(
+                    panel.attendanceDetail,
+                    'Mengambil data kehadiran'
+                );
+
+                setMessage(
+                    'Sedang memeriksa status absensi Anda...',
+                    'info'
+                );
+
+                return;
+            }
+
+            // Status gagal mengambil data server.
+            if (state.initFailed) {
+                setText(panel.badge, 'GAGAL');
+                setText(panel.schedule, 'Tidak dapat dimuat');
+                setText(
+                    panel.scheduleDetail,
+                    'Periksa koneksi internet'
+                );
+                setText(panel.attendance, 'Tidak dapat dimuat');
+                setText(
+                    panel.attendanceDetail,
+                    'Status belum dapat diverifikasi'
+                );
+
+                setMessage(
                     'Gagal mengambil status absensi dari server. Tekan Perbarui Lokasi GPS untuk mencoba kembali.',
                     'danger'
                 );
+
                 return;
             }
 
             if (!data) {
-                statusPanel.badge.textContent = 'MENUNGGU';
+                setText(panel.badge, 'MENUNGGU');
                 return;
             }
-
-            // --------------------------------------------------
-            // STATUS JADWAL
-            // --------------------------------------------------
 
             const jadwal = data.jadwal;
             const shift = data.shift;
 
+            // Status jadwal.
             if (!jadwal) {
-                statusPanel.schedule.textContent = 'Jadwal tidak ditemukan';
-                statusPanel.scheduleDetail.textContent =
-                    'Silakan hubungi Administrator Jadwal';
+                setText(panel.schedule, 'Jadwal tidak ditemukan');
+
+                setText(
+                    panel.scheduleDetail,
+                    'Silakan hubungi Administrator Jadwal'
+                );
             } else if (Number(jadwal.progress) === 2) {
-                statusPanel.schedule.textContent = 'Menunggu validasi';
-                statusPanel.scheduleDetail.textContent =
-                    'Jadwal belum divalidasi Kepegawaian';
+                setText(panel.schedule, 'Menunggu validasi');
+
+                setText(
+                    panel.scheduleDetail,
+                    'Jadwal belum divalidasi Kepegawaian'
+                );
             } else if (Number(jadwal.progress) === 3) {
-                statusPanel.schedule.textContent = shift?.shift || 'Jadwal tersedia';
-                statusPanel.scheduleDetail.textContent = shift
-                    ? `Masuk ${formatAbsensiTime(shift.berangkat)} · Pulang ${formatAbsensiTime(shift.pulang)}`
-                    : ''; // Referensi shift belum ditemukan
+                setText(
+                    panel.schedule,
+                    shift?.shift || 'Jadwal tersedia'
+                );
+
+                setText(
+                    panel.scheduleDetail,
+                    shift
+                        ? `Masuk ${formatTime(shift.berangkat)} · Pulang ${formatTime(shift.pulang)}`
+                        : ''
+                );
             } else {
-                statusPanel.schedule.textContent = 'Jadwal belum tersedia';
-                statusPanel.scheduleDetail.textContent =
-                    'Silakan hubungi Administrator Jadwal';
+                setText(panel.schedule, 'Jadwal belum tersedia');
+
+                setText(
+                    panel.scheduleDetail,
+                    'Silakan hubungi Administrator Jadwal'
+                );
             }
 
-            // --------------------------------------------------
-            // STATUS KEHADIRAN
-            // --------------------------------------------------
-
+            // Status kehadiran.
             const show = data.show;
             const showMalam = data.showMalam;
             const ijin = data.ijin;
             const oncall = data.oncall;
 
-            const hasOpenToday = Boolean(show && !show.tgl_out);
-            const hasCompletedToday = Boolean(show && show.tgl_out);
-            const hasOpenOvernight = Boolean(showMalam && !showMalam.tgl_out);
+            const openToday = Boolean(
+                show && !show.tgl_out
+            );
+
+            const completedToday = Boolean(
+                show && show.tgl_out
+            );
+
+            const openOvernight = Boolean(
+                showMalam && !showMalam.tgl_out
+            );
 
             let attendanceDetail = '';
 
             if (ijin) {
-                statusPanel.attendance.textContent = 'Pengajuan izin tercatat';
-                attendanceDetail = ijin.keterangan || 'Pengajuan izin sudah tersimpan';
+                setText(
+                    panel.attendance,
+                    'Pengajuan izin tercatat'
+                );
+
+                attendanceDetail =
+                    ijin.keterangan || 'Pengajuan izin sudah tersimpan';
             } else if (oncall) {
-                statusPanel.attendance.textContent = 'Absensi on-call tercatat';
+                setText(
+                    panel.attendance,
+                    'Absensi on-call tercatat'
+                );
+
                 attendanceDetail = oncall.tgl_in
-                    ? `Waktu masuk ${formatAbsensiTime(oncall.tgl_in)}`
+                    ? `Waktu masuk ${formatTime(oncall.tgl_in)}`
                     : 'Data on-call sudah ditemukan';
-            } else if (hasOpenOvernight) {
-                statusPanel.attendance.textContent = 'Sudah masuk · Belum pulang';
+            } else if (openOvernight) {
+                setText(
+                    panel.attendance,
+                    'Sudah masuk · Belum pulang'
+                );
+
                 attendanceDetail =
-                    `Masuk ${formatAbsensiTime(showMalam.tgl_in)} · Shift malam`;
-            } else if (hasOpenToday) {
-                statusPanel.attendance.textContent = 'Sudah absen masuk';
+                    `Masuk ${formatTime(showMalam.tgl_in)} · Shift malam`;
+            } else if (openToday) {
+                setText(
+                    panel.attendance,
+                    'Sudah absen masuk'
+                );
+
                 attendanceDetail =
-                    `Masuk ${formatAbsensiTime(show.tgl_in)} · Belum absen pulang`;
-            } else if (hasCompletedToday) {
-                statusPanel.attendance.textContent = 'Absensi hari ini selesai';
+                    `Masuk ${formatTime(show.tgl_in)} · Belum absen pulang`;
+            } else if (completedToday) {
+                setText(
+                    panel.attendance,
+                    'Absensi hari ini selesai'
+                );
+
                 attendanceDetail =
-                    `Masuk ${formatAbsensiTime(show.tgl_in)} · Pulang ${formatAbsensiTime(show.tgl_out)}`;
+                    `Masuk ${formatTime(show.tgl_in)} · Pulang ${formatTime(show.tgl_out)}`;
             } else {
-                statusPanel.attendance.textContent = 'Belum absen hari ini';
-                attendanceDetail = 'Belum ditemukan data absensi masuk hari ini';
+                setText(
+                    panel.attendance,
+                    'Belum absen hari ini'
+                );
+
+                attendanceDetail =
+                    'Belum ditemukan data absensi masuk hari ini';
             }
 
-            statusPanel.attendanceDetail.textContent = attendanceDetail;
+            setText(
+                panel.attendanceDetail,
+                attendanceDetail
+            );
 
-            // --------------------------------------------------
-            // PESAN UTAMA BERDASARKAN KONDISI
-            // --------------------------------------------------
-
-            statusPanel.badge.textContent = 'TERVERIFIKASI';
+            // Pesan utama.
+            setText(panel.badge, 'TERVERIFIKASI');
 
             if (!state.gpsReady) {
-                statusPanel.badge.textContent = 'GPS';
+                setText(panel.badge, 'GPS');
 
-                setAbsensiMessage(
+                setMessage(
                     'Aktifkan GPS agar lokasi absensi dapat diverifikasi.',
                     'warning'
                 );
+
                 return;
             }
 
             if (
-                (state.mode === 'berangkat' || state.mode === 'pulang') &&
+                ['berangkat', 'pulang'].includes(state.mode) &&
                 state.distance !== null &&
                 state.distance > 30
             ) {
-                statusPanel.badge.textContent = 'DI LUAR RADIUS';
+                setText(panel.badge, 'DI LUAR RADIUS');
 
-                setAbsensiMessage(
-                    `Lokasi Anda berjarak ${currentDistance} dari rumah sakit. Batas maksimal absensi adalah 30 meter.`,
+                setMessage(
+                    `Lokasi Anda berjarak ${formatDistance(state.distance)} dari rumah sakit. Batas maksimal absensi adalah 30 meter.`,
                     'danger'
                 );
+
                 return;
             }
 
             if (Number(jadwal?.progress) === 2) {
-                statusPanel.badge.textContent = 'MENUNGGU';
+                setText(panel.badge, 'MENUNGGU');
 
-                setAbsensiMessage(
+                setMessage(
                     'Jadwal Anda belum divalidasi oleh bagian Kepegawaian. Absensi belum dapat dilakukan.',
                     'warning'
                 );
+
                 return;
             }
 
             if (ijin || oncall) {
-                statusPanel.badge.textContent = 'SUDAH TERCATAT';
+                setText(panel.badge, 'SUDAH TERCATAT');
 
-                setAbsensiMessage(
+                setMessage(
                     ijin
                         ? 'Pengajuan izin Anda sudah tercatat hari ini.'
                         : 'Data absensi on-call Anda sudah tercatat hari ini.',
                     'info'
                 );
+
                 return;
             }
 
-            if (hasCompletedToday) {
-                statusPanel.badge.textContent = 'SELESAI';
+            if (completedToday) {
+                setText(panel.badge, 'SELESAI');
 
-                setAbsensiMessage(
+                setMessage(
                     'Anda sudah menyelesaikan absensi masuk dan pulang hari ini.',
                     'success'
                 );
+
                 return;
             }
 
-            if (state.mode === 'pulang' && !hasOpenToday && !hasOpenOvernight) {
-                statusPanel.badge.textContent = 'BELUM MASUK';
+            if (
+                state.mode === 'pulang' &&
+                !openToday &&
+                !openOvernight
+            ) {
+                setText(panel.badge, 'BELUM MASUK');
 
-                setAbsensiMessage(
+                setMessage(
                     'Data absensi masuk yang dapat dipulangkan belum ditemukan.',
                     'warning'
                 );
+
                 return;
             }
 
-            if (state.mode === 'berangkat' && hasOpenToday) {
-                statusPanel.badge.textContent = 'SUDAH MASUK';
+            if (
+                state.mode === 'berangkat' &&
+                openToday
+            ) {
+                setText(panel.badge, 'SUDAH MASUK');
 
-                setAbsensiMessage(
+                setMessage(
                     'Anda sudah melakukan absensi masuk. Silakan gunakan menu Pulang ketika waktunya tiba.',
                     'info'
                 );
+
                 return;
             }
 
             if (!jadwal || !shift) {
-                statusPanel.badge.textContent = 'JADWAL';
+                setText(panel.badge, 'JADWAL');
 
-                setAbsensiMessage(
+                setMessage(
                     'Jadwal atau referensi shift belum tersedia. Silakan hubungi Administrator Jadwal.',
                     'warning'
                 );
+
                 return;
             }
 
-            if (state.mode === 'ijin' || state.mode === 'dinas-luar') {
-                statusPanel.badge.textContent = 'SIAP';
+            if (
+                state.mode === 'ijin' ||
+                state.mode === 'dinas-luar'
+            ) {
+                setText(panel.badge, 'SIAP');
 
-                setAbsensiMessage(
+                setMessage(
                     'GPS aktif. Pengajuan ini tidak menggunakan batas radius 30 meter. Pastikan foto dan keterangan sudah tersedia.',
                     'success'
                 );
+
                 return;
             }
 
-            if (state.mode === 'pulang' && (hasOpenToday || hasOpenOvernight)) {
-                statusPanel.badge.textContent = 'SIAP PULANG';
+            if (
+                state.mode === 'pulang' &&
+                (openToday || openOvernight)
+            ) {
+                setText(panel.badge, 'SIAP PULANG');
 
-                setAbsensiMessage(
+                setMessage(
                     'Data absensi masuk ditemukan. Pastikan sudah berada dalam radius 30 meter untuk melanjutkan absensi pulang.',
                     'success'
                 );
+
                 return;
             }
 
-            statusPanel.badge.textContent = 'SIAP';
+            setText(panel.badge, 'SIAP');
 
-            setAbsensiMessage(
+            setMessage(
                 'Status jadwal dan lokasi tersedia. Aktifkan kamera dan ambil foto untuk melanjutkan absensi.',
                 'success'
             );
         }
 
-        function updateClock() {
-            const now = new Date();
+        // =====================================================
+        // VALIDASI MODE DAN TOMBOL SUBMIT
+        // =====================================================
 
-            $('#absensi-clock').textContent = now.toLocaleTimeString('id-ID', {
-                hour12: false,
-                timeZone: 'Asia/Jakarta',
-            }) + ' WIB';
-        }
+        function isModeAllowed(mode) {
+            const data = state.serverState;
 
-        function calculateDistance(lat1, lng1, lat2, lng2) {
-            const earthRadius = 6371000;
-            const toRad = (value) => value * Math.PI / 180;
+            if (!data) return false;
 
-            const dLat = toRad(lat2 - lat1);
-            const dLng = toRad(lng2 - lng1);
+            const jadwal = data.jadwal;
+            const shift = data.shift;
 
-            const a =
-                Math.sin(dLat / 2) ** 2 +
-                Math.cos(toRad(lat1)) *
-                Math.cos(toRad(lat2)) *
-                Math.sin(dLng / 2) ** 2;
+            const show = data.show;
+            const showMalam = data.showMalam;
 
-            return Math.round(
-                earthRadius * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
+            const ijin = data.ijin;
+            const dinasLuar = data.oncall;
+
+            const openToday = Boolean(
+                show && !show.tgl_out
             );
-        }
 
-        function initializeMap() {
-            if (!window.L) {
-                showFeedback('Library peta Leaflet gagal dimuat. Periksa koneksi internet.', 'error');
-                $('#map-live-status').textContent = 'PETA TIDAK TERSEDIA';
-                return;
-            }
+            const completedToday = Boolean(
+                show && show.tgl_out
+            );
 
-            const mapElement = $('#absensi-map');
-
-            if (!mapElement || state.map) {
-                return;
-            }
-
-            const officeLocation = [officeLat, officeLng];
-
-            state.map = L.map(mapElement, {
-                zoomControl: true,
-                scrollWheelZoom: false,
-                doubleClickZoom: false,
-                dragging: true,
-                tap: true,
-            });
-
-            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-                maxZoom: 20,
-                attribution: '&copy; OpenStreetMap contributors',
-            }).addTo(state.map);
-
-            // Titik lokasi rumah sakit.
-            if (
-                Number.isFinite(officeLat) &&
-                Number.isFinite(officeLng) &&
-                officeLat !== 0 &&
-                officeLng !== 0
-            ) {
-                state.officeMarker = L.marker(officeLocation)
-                    .addTo(state.map)
-                    .bindPopup('<strong>Lokasi Absensi Rumah Sakit</strong>');
-
-                // Radius absensi 30 meter.
-                state.officeCircle = L.circle(officeLocation, {
-                    radius: 30,
-                    color: '#dc2626',
-                    weight: 2,
-                    fillColor: '#ef4444',
-                    fillOpacity: 0.13,
-                }).addTo(state.map);
-
-                state.map.setView(officeLocation, 17);
-            } else {
-                state.map.setView([-7.677851, 110.839685], 17);
-            }
-
-            state.map.whenReady(() => {
-                state.map.invalidateSize();
-            });
-        }
-
-        function updateLiveMap(latitude, longitude, accuracy = 0) {
-            if (!state.map) {
-                return;
-            }
-
-            const position = [latitude, longitude];
-
-            if (!state.userMarker) {
-                const userIcon = L.divIcon({
-                    className: 'absensi-user-marker',
-                    html: '<span class="absensi-user-marker-pulse"></span><span class="absensi-user-marker-dot"></span>',
-                    iconSize: [26, 26],
-                    iconAnchor: [13, 13],
-                });
-
-                state.userMarker = L.marker(position, {
-                    icon: userIcon,
-                    zIndexOffset: 1000,
-                })
-                    .addTo(state.map)
-                    .bindPopup('<strong>Posisi GPS Anda</strong>');
-            } else {
-                state.userMarker.setLatLng(position);
-            }
-
-            // Lingkaran akurasi GPS perangkat.
-            if (!state.accuracyCircle) {
-                state.accuracyCircle = L.circle(position, {
-                    radius: Math.max(accuracy, 5),
-                    color: '#2563eb',
-                    weight: 1,
-                    fillColor: '#3b82f6',
-                    fillOpacity: 0.10,
-                }).addTo(state.map);
-            } else {
-                state.accuracyCircle.setLatLng(position);
-                state.accuracyCircle.setRadius(Math.max(accuracy, 5));
-            }
-
-            // Pusatkan peta pada posisi pengguna ketika pertama kali ditemukan.
-            if (!state.hasCenteredOnUser) {
-                state.map.setView(position, 18);
-                state.hasCenteredOnUser = true;
-            }
-
-            $('#map-live-status').innerHTML = '<span></span> GPS LIVE';
-        }
-
-        function updateGps(position) {
-            state.latitude = position.coords.latitude;
-            state.longitude = position.coords.longitude;
-            state.accuracy = position.coords.accuracy;
-            state.gpsReady = true;
+            const openOvernight = Boolean(
+                showMalam && !showMalam.tgl_out
+            );
 
             if (
-                Number.isFinite(officeLat) &&
-                Number.isFinite(officeLng) &&
-                officeLat !== 0 &&
-                officeLng !== 0
+                jadwal &&
+                Number(jadwal.progress) === 2
             ) {
-                state.distance = calculateDistance(
-                    officeLat,
-                    officeLng,
-                    state.latitude,
-                    state.longitude
+                return false;
+            }
+
+            if (completedToday || ijin || dinasLuar) {
+                return false;
+            }
+
+            const hasWorkingShift = Boolean(
+                shift &&
+                !(
+                    shift.berangkat === '00:00:00' &&
+                    shift.pulang === '00:00:00'
+                )
+            );
+
+            if (mode === 'pulang') {
+                return (
+                    state.distance !== null &&
+                    state.distance <= 30 &&
+                    (openToday || openOvernight)
                 );
             }
 
-            gpsStatus.textContent = 'Lokasi ditemukan';
-
-            gpsDistance.textContent = state.distance !== null
-                ? `${state.distance} meter dari lokasi absensi · Akurasi ±${Math.round(state.accuracy)} m`
-                : `Akurasi ±${Math.round(state.accuracy)} meter`;
-
-            updateLiveMap(
-                state.latitude,
-                state.longitude,
-                state.accuracy
-            );
-
-            updateSubmitState();
-
-            updateAbsensiStatus();
+            if (mode === 'berangkat') {
+                return (
+                    state.distance !== null &&
+                    state.distance <= 30 &&
+                    !openToday &&
+                    hasWorkingShift
+                );
+            }
 
             if (
-                !state.initLoaded &&
+                mode === 'ijin' ||
+                mode === 'dinas-luar'
+            ) {
+                return (
+                    !openToday &&
+                    (hasWorkingShift || openOvernight)
+                );
+            }
+
+            return false;
+        }
+
+        function updateSubmitState() {
+            const modeReady = isModeAllowed(state.mode);
+
+            submitButton.disabled = !(
+                state.gpsReady &&
+                state.cameraReady &&
+                state.capturedImage &&
+                modeReady &&
+                !state.submitting &&
                 !state.initLoading &&
                 !state.initFailed
-            ) {
-                refreshServerState();
+            );
+
+            captureButton.disabled =
+                !state.cameraReady ||
+                state.submitting ||
+                Boolean(state.capturedImage);
+
+            retakeButton.disabled = state.submitting;
+
+            if (state.submitting) {
+                submitLabel.textContent = 'Mengirim Absensi...';
+            } else if (state.initLoading) {
+                submitLabel.textContent = 'Memuat Status Absensi...';
+            } else if (state.initFailed) {
+                submitLabel.textContent = 'Gagal Memuat Status - Perbarui';
+            } else if (!state.gpsReady) {
+                submitLabel.textContent = 'Menunggu Lokasi GPS';
+            } else if (!state.cameraReady) {
+                submitLabel.textContent = 'Aktifkan Kamera Terlebih Dahulu';
+            } else if (!state.capturedImage) {
+                submitLabel.textContent = 'Jepret Foto Terlebih Dahulu';
+            } else if (!state.serverState) {
+                submitLabel.textContent = 'Status Absensi Belum Dimuat';
+            } else if (!modeReady) {
+                submitLabel.textContent = 'Absensi Belum Tersedia';
+            } else {
+                submitLabel.textContent = labels[state.mode];
             }
         }
 
+        // =====================================================
+        // FETCH STATUS SERVER
+        // =====================================================
+
+        async function refreshServerState() {
+            if (
+                !instanceActive ||
+                !root.isConnected ||
+                !state.gpsReady ||
+                state.initLoading
+            ) {
+                return;
+            }
+
+            if (!endpoints.init) {
+                state.initFailed = true;
+
+                updateAbsensiStatus();
+                updateSubmitState();
+
+                return;
+            }
+
+            state.initLoading = true;
+            state.initFailed = false;
+
+            updateAbsensiStatus();
+            updateSubmitState();
+
+            try {
+                const response = await fetch(endpoints.init, {
+                    method: 'POST',
+                    cache: 'no-store',
+                    credentials: 'same-origin',
+                    signal: initController.signal,
+
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': csrf,
+                        'X-Requested-With': 'XMLHttpRequest',
+                    },
+
+                    body: JSON.stringify({
+                        user: root.dataset.userId,
+                        lokasi: `${state.latitude},${state.longitude}`,
+                        latitude: state.latitude,
+                        longitude: state.longitude,
+                    }),
+                });
+
+                const result = await response.json();
+
+                if (!instanceActive || !root.isConnected) {
+                    return;
+                }
+
+                if (!response.ok) {
+                    throw new Error(
+                        result.message ||
+                        `Gagal memuat status absensi (HTTP ${response.status}).`
+                    );
+                }
+
+                state.serverState = result;
+                state.initLoaded = true;
+                state.initFailed = false;
+
+            } catch (error) {
+                if (
+                    !instanceActive ||
+                    error.name === 'AbortError'
+                ) {
+                    return;
+                }
+
+                state.initFailed = true;
+
+                showFeedback(
+                    error.message || 'Gagal memuat status absensi.',
+                    'error'
+                );
+
+            } finally {
+                if (instanceActive && root.isConnected) {
+                    state.initLoading = false;
+
+                    updateAbsensiStatus();
+                    updateSubmitState();
+                }
+            }
+        }
+
+        // =====================================================
+        // GPS
+        // =====================================================
+
+        function updateGps(position) {
+            if (!instanceActive || !root.isConnected) {
+                return;
+            }
+
+            state.latitude = position.coords.latitude;
+            state.longitude = position.coords.longitude;
+            state.accuracy = position.coords.accuracy;
+
+            state.gpsReady = true;
+
+            state.distance =
+                Number.isFinite(officeLat) &&
+                Number.isFinite(officeLng) &&
+                officeLat !== 0 &&
+                officeLng !== 0
+                    ? calculateDistance(
+                        officeLat,
+                        officeLng,
+                        state.latitude,
+                        state.longitude
+                    )
+                    : null;
+
+            setText(gpsStatus, 'Lokasi ditemukan');
+
+            setText(
+                gpsDistance,
+                state.distance !== null
+                    ? `${state.distance} meter dari lokasi absensi · Akurasi ±${Math.round(state.accuracy)} m`
+                    : `Akurasi ±${Math.round(state.accuracy)} meter`
+            );
+
+            // Jangan biarkan kegagalan peta menghentikan validasi GPS.
+            updateAbsensiStatus();
+            updateSubmitState();
+
+            if (!state.initLoaded && !state.initLoading) {
+                refreshServerState();
+            }
+
+            updateLiveMap();
+        }
+
         function handleGpsError(error) {
+            if (!instanceActive || !root.isConnected) {
+                return;
+            }
+
             state.gpsReady = false;
+
+            state.latitude = null;
+            state.longitude = null;
+            state.accuracy = null;
+            state.distance = null;
 
             const messages = {
                 1: 'Izin lokasi ditolak. Aktifkan izin lokasi pada browser.',
@@ -639,34 +1345,58 @@
                 3: 'Waktu pencarian lokasi habis. Coba perbarui GPS.',
             };
 
-            gpsStatus.textContent = 'GPS belum tersedia';
-            gpsDistance.textContent = messages[error.code] ?? 'Terjadi masalah pada GPS.';
+            setText(gpsStatus, 'GPS belum tersedia');
 
-            updateSubmitState();
+            setText(
+                gpsDistance,
+                messages[error?.code] || 'Terjadi masalah pada GPS.'
+            );
+
+            setText(mapStatus, 'GPS TIDAK AKTIF');
 
             updateAbsensiStatus();
-
-            $('#map-live-status').textContent = 'GPS TIDAK AKTIF';
+            updateSubmitState();
         }
 
         function startGps() {
             if (!window.isSecureContext) {
-                gpsStatus.textContent = 'HTTPS diperlukan';
-                gpsDistance.textContent = 'Kamera dan GPS memerlukan HTTPS atau localhost.';
+                setText(gpsStatus, 'HTTPS diperlukan');
+
+                setText(
+                    gpsDistance,
+                    'Kamera dan GPS memerlukan HTTPS atau localhost.'
+                );
+
                 return;
             }
 
             if (!navigator.geolocation) {
-                gpsStatus.textContent = 'Tidak didukung';
-                gpsDistance.textContent = 'Browser tidak mendukung geolocation.';
+                setText(gpsStatus, 'Tidak didukung');
+
+                setText(
+                    gpsDistance,
+                    'Browser tidak mendukung geolocation.'
+                );
+
                 return;
             }
-
-            gpsStatus.textContent = 'Mencari lokasi...';
 
             if (state.watchId !== null) {
                 navigator.geolocation.clearWatch(state.watchId);
             }
+
+            state.gpsReady = false;
+            state.distance = null;
+
+            setText(gpsStatus, 'Mencari lokasi...');
+
+            setText(
+                gpsDistance,
+                'Menunggu koordinat GPS perangkat'
+            );
+
+            updateAbsensiStatus();
+            updateSubmitState();
 
             state.watchId = navigator.geolocation.watchPosition(
                 updateGps,
@@ -679,200 +1409,172 @@
             );
         }
 
-        async function refreshServerState() {
-            if (!state.gpsReady || state.initLoading) {
-                return;
-            }
+        // =====================================================
+        // KAMERA
+        // =====================================================
 
-            state.initLoading = true;
-            updateSubmitState();
-
-            updateAbsensiStatus();
-
-            try {
-                const response = await fetch(endpoints.init, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Accept': 'application/json',
-                        'X-CSRF-TOKEN': csrf,
-                    },
-                    body: JSON.stringify({
-                        user: root.dataset.userId,
-                        lokasi: `${state.latitude},${state.longitude}`,
-                        latitude: state.latitude,
-                        longitude: state.longitude,
-                    }),
-                });
-
-                const result = await response.json();
-
-                if (!response.ok) {
-                    throw new Error(
-                        result.message || 'Gagal memuat status absensi.'
-                    );
-                }
-
-                // Endpoint init tidak mengirim properti code.
-                // Simpan langsung seluruh respons server.
-                state.serverState = result;
-                state.initLoaded = true;
-                state.initFailed = false;
-
-                updateSubmitState();
-
-            } catch (error) {
-                state.initFailed = true;
-
-                showFeedback(
-                    error.message || 'Gagal memuat status absensi.',
-                    'error'
-                );
-
-            } finally {
-                state.initLoading = false;
-                updateSubmitState();
-                updateAbsensiStatus();
-            }
-        }
-                /**
-         * Menunggu sampai elemen video benar-benar menerima frame.
-         * Penting untuk kompatibilitas Safari dan iOS PWA.
-         */
         function waitForVideoReady(timeout = 5000) {
             return new Promise((resolve, reject) => {
-                let completed = false;
-                let timeoutId;
+                let done = false;
+                let timer;
 
-                const cleanup = () => {
-                    clearTimeout(timeoutId);
+                const finish = error => {
+                    if (done) return;
 
-                    video.removeEventListener('loadeddata', checkReady);
-                    video.removeEventListener('canplay', checkReady);
-                    video.removeEventListener('playing', checkReady);
+                    done = true;
+
+                    clearTimeout(timer);
+
+                    video.removeEventListener(
+                        'loadeddata',
+                        check
+                    );
+
+                    video.removeEventListener(
+                        'canplay',
+                        check
+                    );
+
+                    video.removeEventListener(
+                        'playing',
+                        check
+                    );
+
+                    error ? reject(error) : resolve(true);
                 };
 
-                const finish = (callback, value) => {
-                    if (completed) return;
-
-                    completed = true;
-                    cleanup();
-                    callback(value);
-                };
-
-                const checkReady = () => {
+                const check = () => {
                     if (
                         video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA &&
                         video.videoWidth > 0 &&
                         video.videoHeight > 0
                     ) {
-                        finish(resolve, true);
+                        finish();
                     }
                 };
 
-                video.addEventListener('loadeddata', checkReady);
-                video.addEventListener('canplay', checkReady);
-                video.addEventListener('playing', checkReady);
+                video.addEventListener('loadeddata', check);
+                video.addEventListener('canplay', check);
+                video.addEventListener('playing', check);
 
-                timeoutId = window.setTimeout(() => {
+                timer = setTimeout(() => {
                     finish(
-                        reject,
-                        new Error('Video kamera tidak menghasilkan frame.')
+                        new Error(
+                            'Video kamera tidak menghasilkan frame.'
+                        )
                     );
                 }, timeout);
 
-                checkReady();
+                check();
             });
         }
 
-        /**
-         * Memasang stream kamera dengan mekanisme recovery
-         * untuk iOS Safari dan Home Screen PWA.
-         */
         async function attachCameraStream(stream) {
             const attach = async () => {
                 video.pause();
                 video.srcObject = null;
 
-                // Berikan waktu WebKit melepaskan koneksi video sebelumnya.
                 await new Promise(resolve => {
-                    requestAnimationFrame(() => resolve());
+                    requestAnimationFrame(resolve);
                 });
 
                 video.srcObject = stream;
 
-                const playPromise = video.play();
-
-                if (playPromise && typeof playPromise.then === 'function') {
-                    await playPromise;
-                }
+                await video.play();
 
                 await waitForVideoReady(4000);
             };
 
             try {
                 await attach();
-
-            } catch (firstError) {
-                console.warn(
-                    'Video belum menghasilkan frame. Mencoba recovery:',
-                    firstError
-                );
-
-                // Pastikan stream kamera masih aktif.
+            } catch (error) {
                 if (!stream.active) {
-                    throw new Error('Stream kamera sudah tidak aktif.');
+                    throw new Error(
+                        'Stream kamera sudah tidak aktif.'
+                    );
                 }
 
-                // Lepaskan elemen video dari stream.
                 video.pause();
                 video.srcObject = null;
 
-                // Beri jeda untuk WebKit.
                 await new Promise(resolve => {
-                    window.setTimeout(resolve, 300);
+                    setTimeout(resolve, 300);
                 });
 
-                // Pasang kembali stream yang sama.
                 await attach();
             }
 
-            // Pastikan video benar-benar siap.
             if (
                 video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA ||
-                video.videoWidth === 0 ||
-                video.videoHeight === 0
+                !video.videoWidth ||
+                !video.videoHeight
             ) {
-                throw new Error('Kamera aktif tetapi gambar belum dapat ditampilkan.');
+                throw new Error(
+                    'Kamera aktif tetapi gambar belum dapat ditampilkan.'
+                );
+            }
+        }
+
+        function stopCamera() {
+            if (state.stream) {
+                state.stream
+                    .getTracks()
+                    .forEach(track => track.stop());
             }
 
-            console.info('Camera video ready:', {
-                width: video.videoWidth,
-                height: video.videoHeight,
-                readyState: video.readyState,
-                streamActive: stream.active
-            });
+            state.stream = null;
+
+            video.pause();
+            video.srcObject = null;
+
+            state.cameraReady = false;
+
+            placeholder.hidden = false;
+
+            if (cameraSwitchButton) {
+                cameraSwitchButton.disabled = true;
+            }
+
+            if (cameraMirrorButton) {
+                cameraMirrorButton.disabled = true;
+            }
+
+            updateSubmitState();
+        }
+
+        function applyMirror() {
+            video.style.transform =
+                state.cameraFacing === 'user' && state.mirror
+                    ? 'scaleX(-1)'
+                    : 'none';
         }
 
         async function startCamera() {
             if (!window.isSecureContext) {
-                showFeedback('Kamera memerlukan HTTPS atau localhost.', 'error');
+                showFeedback(
+                    'Kamera memerlukan HTTPS atau localhost.',
+                    'error'
+                );
+
                 return;
             }
 
             if (!navigator.mediaDevices?.getUserMedia) {
-                showFeedback('Browser tidak mendukung akses kamera.', 'error');
-                return;
-            }
+                showFeedback(
+                    'Browser tidak mendukung akses kamera.',
+                    'error'
+                );
 
-            if (state.capturedImage) {
-                retakePhoto();
+                return;
             }
 
             stopCamera();
 
-            cameraStatus.textContent = 'Mengaktifkan...';
-            cameraDescription.textContent = 'Meminta izin kamera perangkat';
+            setText(cameraStatus, 'Mengaktifkan...');
+            setText(
+                cameraDescription,
+                'Meminta izin kamera perangkat'
+            );
 
             try {
                 video.setAttribute('autoplay', '');
@@ -883,121 +1585,130 @@
                 video.playsInline = true;
                 video.autoplay = true;
 
-                state.stream = await navigator.mediaDevices.getUserMedia({
-                    audio: false,
-                    video: {
-                        facingMode: { ideal: state.cameraFacing },
-                        width: { ideal: 1280 },
-                        height: { ideal: 720 },
-                    },
-                });
+                const stream =
+                    await navigator.mediaDevices.getUserMedia({
+                        audio: false,
 
-                // Pasang stream dengan recovery khusus iOS PWA.
-                await attachCameraStream(state.stream);
+                        video: {
+                            facingMode: {
+                                ideal: state.cameraFacing,
+                            },
 
-                // Kamera sudah menghasilkan frame.
-                // Sekarang baru terapkan efek mirrored.
+                            width: {
+                                ideal: 1280,
+                            },
+
+                            height: {
+                                ideal: 720,
+                            },
+                        },
+                    });
+
+                if (!instanceActive || !root.isConnected) {
+                    stream.getTracks().forEach(track => track.stop());
+                    return;
+                }
+
+                state.stream = stream;
+
+                await attachCameraStream(stream);
+
+                if (!instanceActive || !root.isConnected) {
+                    stream.getTracks().forEach(track => track.stop());
+
+                    state.stream = null;
+
+                    return;
+                }
+
                 applyMirror();
 
                 state.cameraReady = true;
                 placeholder.hidden = true;
 
-                cameraStatus.textContent = 'Aktif';
-                cameraDescription.textContent = state.cameraFacing === 'user'
-                    ? 'Kamera depan'
-                    : 'Kamera belakang';
+                setText(cameraStatus, 'Aktif');
 
-                $('#btn-camera-switch').disabled = false;
-                $('#btn-camera-mirror').disabled = false;
+                setText(
+                    cameraDescription,
+                    state.cameraFacing === 'user'
+                        ? 'Kamera depan'
+                        : 'Kamera belakang'
+                );
+
+                if (cameraSwitchButton) {
+                    cameraSwitchButton.disabled = false;
+                }
+
+                if (cameraMirrorButton) {
+                    cameraMirrorButton.disabled = false;
+                }
 
                 updateSubmitState();
+
             } catch (error) {
+                if (!instanceActive || !root.isConnected) {
+                    return;
+                }
+
                 state.cameraReady = false;
 
                 if (state.stream) {
-                    state.stream.getTracks().forEach(track => track.stop());
-                    state.stream = null;
+                    state.stream
+                        .getTracks()
+                        .forEach(track => track.stop());
                 }
 
+                state.stream = null;
                 video.srcObject = null;
 
-                cameraStatus.textContent = 'Tidak aktif';
+                setText(cameraStatus, 'Tidak aktif');
 
-                console.error('Detail kegagalan kamera:', {
-                    name: error.name,
-                    message: error.message,
-                    error: error
-                });
+                const errors = {
+                    NotAllowedError:
+                        'Periksa izin kamera pada pengaturan browser atau aplikasi PWA.',
 
-                const cameraErrors = {
-                    NotAllowedError: {
-                        description: 'Izin kamera tidak tersedia.',
-                        message: 'Periksa izin kamera pada pengaturan browser atau aplikasi PWA.'
-                    },
-                    NotFoundError: {
-                        description: 'Kamera tidak ditemukan.',
-                        message: 'Perangkat tidak memiliki kamera yang dapat digunakan.'
-                    },
-                    NotReadableError: {
-                        description: 'Kamera sedang tidak dapat digunakan.',
-                        message: 'Kamera mungkin sedang digunakan aplikasi lain. Tutup aplikasi yang menggunakan kamera lalu coba kembali.'
-                    },
-                    OverconstrainedError: {
-                        description: 'Konfigurasi kamera tidak didukung.',
-                        message: 'Perangkat tidak mendukung konfigurasi kamera yang diminta.'
-                    },
-                    AbortError: {
-                        description: 'Kamera gagal dimulai.',
-                        message: 'Terjadi gangguan saat mengaktifkan kamera. Silakan coba kembali.'
-                    }
+                    NotFoundError:
+                        'Perangkat tidak memiliki kamera yang dapat digunakan.',
+
+                    NotReadableError:
+                        'Kamera mungkin sedang digunakan aplikasi lain. Tutup aplikasi tersebut lalu coba kembali.',
+
+                    OverconstrainedError:
+                        'Perangkat tidak mendukung konfigurasi kamera yang diminta.',
+
+                    AbortError:
+                        'Terjadi gangguan saat mengaktifkan kamera. Silakan coba kembali.',
                 };
 
-                const detail = cameraErrors[error.name] || {
-                    description: 'Kamera gagal diaktifkan.',
-                    message: error.message || 'Tidak dapat mengaktifkan kamera.'
-                };
+                setText(
+                    cameraDescription,
+                    'Kamera gagal diaktifkan.'
+                );
 
-                cameraDescription.textContent = detail.description;
-                showFeedback(detail.message, 'error');
+                showFeedback(
+                    errors[error.name] ||
+                    error.message ||
+                    'Tidak dapat mengaktifkan kamera.',
+                    'error'
+                );
 
                 updateSubmitState();
             }
         }
 
-        function stopCamera() {
-            if (state.stream) {
-                state.stream.getTracks().forEach((track) => track.stop());
-            }
-
-            state.stream = null;
-            video.srcObject = null;
-            state.cameraReady = false;
-
-            placeholder.hidden = false;
-
-            $('#btn-camera-switch').disabled = true;
-            $('#btn-camera-mirror').disabled = true;
-
-            updateSubmitState();
-        }
-
-        function applyMirror() {
-            const shouldMirror = state.cameraFacing === 'user' && state.mirror;
-
-            video.style.transform = shouldMirror ? 'scaleX(-1)' : 'none';
-        }
-
-        async function switchCamera() {
-            state.cameraFacing = state.cameraFacing === 'user'
-                ? 'environment'
-                : 'user';
-
-            await startCamera();
-        }
+        // =====================================================
+        // FOTO
+        // =====================================================
 
         function capturePhoto() {
-            if (!state.cameraReady || !video.videoWidth || !video.videoHeight) {
-                throw new Error('Kamera belum siap. Aktifkan kamera terlebih dahulu.');
+            if (
+                !state.cameraReady ||
+                !video.videoWidth ||
+                !video.videoHeight
+            ) {
+                throw new Error(
+                    'Kamera belum siap. Aktifkan kamera terlebih dahulu.'
+                );
             }
 
             canvas.width = video.videoWidth;
@@ -1005,19 +1716,38 @@
 
             const context = canvas.getContext('2d');
 
-            if (state.cameraFacing === 'user' && state.mirror) {
+            if (!context) {
+                throw new Error(
+                    'Browser tidak dapat memproses foto.'
+                );
+            }
+
+            if (
+                state.cameraFacing === 'user' &&
+                state.mirror
+            ) {
                 context.translate(canvas.width, 0);
                 context.scale(-1, 1);
             }
 
-            context.drawImage(video, 0, 0, canvas.width, canvas.height);
+            context.drawImage(
+                video,
+                0,
+                0,
+                canvas.width,
+                canvas.height
+            );
 
             return canvas.toDataURL('image/jpeg', 0.90);
         }
 
         function takePhoto() {
             if (!state.cameraReady) {
-                showFeedback('Aktifkan kamera terlebih dahulu.', 'warning');
+                showFeedback(
+                    'Aktifkan kamera terlebih dahulu.',
+                    'warning'
+                );
+
                 return;
             }
 
@@ -1032,11 +1762,14 @@
                 captureButton.hidden = true;
                 retakeButton.hidden = false;
 
-                photoStatus.textContent = 'Foto berhasil diambil. Periksa hasil foto sebelum mengirim absensi.';
+                photoStatus.textContent =
+                    'Foto berhasil diambil. Periksa hasil foto sebelum mengirim absensi.';
+
                 photoStatus.classList.add('is-ready');
 
                 updateSubmitState();
                 hideFeedback();
+
             } catch (error) {
                 showFeedback(error.message, 'error');
             }
@@ -1053,271 +1786,218 @@
             captureButton.hidden = false;
             retakeButton.hidden = true;
 
-            photoStatus.textContent = 'Silakan ambil foto kembali.';
+            photoStatus.textContent =
+                'Silakan ambil foto kembali.';
+
             photoStatus.classList.remove('is-ready');
 
             updateSubmitState();
         }
 
+        async function switchCamera() {
+            state.cameraFacing =
+                state.cameraFacing === 'user'
+                    ? 'environment'
+                    : 'user';
+
+            await startCamera();
+        }
+
+        // =====================================================
+        // MODE ABSENSI
+        // =====================================================
+
         function updateMode(mode) {
+            if (!Object.prototype.hasOwnProperty.call(labels, mode)) {
+                return;
+            }
+
             state.mode = mode;
 
-            root.querySelectorAll('[data-mode]').forEach((button) => {
-                button.classList.toggle('active', button.dataset.mode === mode);
+            root.querySelectorAll('[data-mode]').forEach(button => {
+                const active = button.dataset.mode === mode;
+
+                button.classList.toggle('active', active);
+
+                button.setAttribute(
+                    'aria-pressed',
+                    active ? 'true' : 'false'
+                );
             });
 
-            const needsDescription = mode === 'ijin' || mode === 'dinas-luar';
+            const needsDescription =
+                mode === 'ijin' ||
+                mode === 'dinas-luar';
 
-            $('#keterangan-wrap').hidden = !needsDescription;
-            $('#selected-info').querySelector('span').textContent = modeDescriptions[mode];
-            submitLabel.textContent = submitLabels[mode];
-
-            hideFeedback();
-            updateSubmitState();
-            updateAbsensiStatus();
-        }
-
-        function isModeAllowed(mode) {
-            const data = state.serverState;
-
-            if (!data) {
-                return false;
+            if (descriptionWrap) {
+                descriptionWrap.hidden = !needsDescription;
             }
 
-            const jadwal = data.jadwal;
-            const shift = data.shift;
-
-            const show = data.show;
-            const showMalam = data.showMalam;
-            const ijin = data.ijin;
-            const dinasLuar = data.oncall;
-
-            const hasOpenToday = Boolean(show && !show.tgl_out);
-            const hasCompletedToday = Boolean(show && show.tgl_out);
-            const hasOpenOvernight = Boolean(showMalam && !showMalam.tgl_out);
-
-            // Jadwal belum divalidasi Kepegawaian.
-            if (jadwal && Number(jadwal.progress) === 2) {
-                return false;
-            }
-
-            // Sudah menyelesaikan absensi hari ini.
-            if (hasCompletedToday) {
-                return false;
-            }
-
-            // Sudah mengajukan Ijin atau Dinas Luar.
-            if (ijin || dinasLuar) {
-                return false;
-            }
-
-            const hasWorkingShift = Boolean(
-                shift &&
-                !(shift.berangkat === '00:00:00' &&
-                shift.pulang === '00:00:00')
+            setText(
+                modeDescription,
+                descriptions[mode]
             );
 
-            // Pulang: wajib memiliki absensi masuk yang belum selesai.
-            if (mode === 'pulang') {
-                return (
-                    state.distance !== null &&
-                    state.distance <= 30 &&
-                    (hasOpenToday || hasOpenOvernight)
-                );
-            }
+            setText(
+                submitLabel,
+                labels[mode]
+            );
 
-            // Berangkat: wajib berada dalam radius 30 meter.
-            if (mode === 'berangkat') {
-                return (
-                    state.distance !== null &&
-                    state.distance <= 30 &&
-                    !hasOpenToday &&
-                    hasWorkingShift
-                );
-            }
+            hideFeedback();
 
-            // Ijin dan Dinas Luar:
-            // Tidak menggunakan validasi radius rumah sakit.
-            if (mode === 'ijin' || mode === 'dinas-luar') {
-                return (
-                    !hasOpenToday &&
-                    (hasWorkingShift || hasOpenOvernight)
-                );
-            }
-
-            return false;
+            updateAbsensiStatus();
+            updateSubmitState();
         }
 
-        function updateSubmitState() {
-            const deviceReady =
-                state.cameraReady &&
-                state.gpsReady &&
-                Boolean(state.capturedImage);
-
-            const modeReady = isModeAllowed(state.mode);
-
-            submitButton.disabled =
-                !deviceReady ||
-                !modeReady ||
-                state.submitting;
-
-            captureButton.disabled =
-                !state.cameraReady ||
-                state.submitting ||
-                Boolean(state.capturedImage);
-
-            retakeButton.disabled = state.submitting;
-
-            if (state.submitting) {
-                submitLabel.textContent = 'Mengirim Absensi...';
-                return;
-            }
-
-            if (!state.gpsReady) {
-                submitLabel.textContent = 'Menunggu Lokasi GPS';
-                return;
-            }
-
-            if (!state.cameraReady) {
-                submitLabel.textContent = 'Aktifkan Kamera Terlebih Dahulu';
-                return;
-            }
-
-            if (!state.capturedImage) {
-                submitLabel.textContent = 'Jepret Foto Terlebih Dahulu';
-                return;
-            }
-
-            if (state.initLoading) {
-                submitLabel.textContent = 'Memuat Status Absensi...';
-                return;
-            }
-
-            if (state.initFailed) {
-                submitLabel.textContent = 'Gagal Memuat Status - Perbarui';
-                return;
-            }
-
-            if (!state.serverState) {
-                submitLabel.textContent = 'Status Absensi Belum Dimuat';
-                return;
-            }
-
-            if (!modeReady) {
-                submitLabel.textContent = 'Absensi Belum Tersedia';
-                return;
-            }
-
-            submitLabel.textContent = submitLabels[state.mode];
-        }
+        // =====================================================
+        // VALIDASI DAN SUBMIT
+        // =====================================================
 
         async function requestValidation() {
-            let url;
+            const url =
+                state.mode === 'berangkat'
+                    ? endpoints.validateBerangkat
+                    : state.mode === 'pulang'
+                        ? endpoints.validatePulang
+                        : endpoints.validateIjin;
 
-            if (state.mode === 'berangkat') {
-                url = endpoints.validateBerangkat;
-            } else if (state.mode === 'pulang') {
-                url = endpoints.validatePulang;
-            } else {
-                url = endpoints.validateIjin;
+            if (!url) {
+                throw new Error(
+                    'URL validasi absensi tidak ditemukan.'
+                );
             }
 
             const response = await fetch(url, {
+                method: 'GET',
+                cache: 'no-store',
+                credentials: 'same-origin',
+                signal,
+
                 headers: {
                     'Accept': 'application/json',
                     'X-CSRF-TOKEN': csrf,
+                    'X-Requested-With': 'XMLHttpRequest',
                 },
             });
 
             const result = await response.json();
 
             if (!response.ok || result.code !== 200) {
-                setAbsensiMessage(
-                    result.message || 'Validasi absensi tidak berhasil.',
+                setMessage(
+                    result.message ||
+                    'Validasi absensi tidak berhasil.',
                     'warning'
                 );
 
-                showAbsensiAlert(result, 'warning');
+                showAlert(result, 'warning');
+
                 return false;
             }
 
-            return result;
+            return true;
         }
 
         async function submitAttendance() {
+            if (state.submitting) return;
+
             if (!isModeAllowed(state.mode)) {
                 showFeedback(
                     'Jenis absensi ini belum dapat dilakukan berdasarkan status jadwal atau absensi Anda hari ini.',
                     'warning'
                 );
-                return;
-            }
 
-            if (state.submitting) {
-                return;
-            }
-
-            if (!state.gpsReady || !state.cameraReady) {
-                showFeedback('Pastikan GPS dan kamera sudah aktif.', 'warning');
-                return;
-            }
-
-            const needsDescription = state.mode === 'ijin' || state.mode === 'dinas-luar';
-            const description = $('#absensi-keterangan').value.trim();
-
-            if (needsDescription && description.length < 3) {
-                showFeedback('Keterangan wajib diisi minimal 3 karakter.', 'warning');
-                $('#absensi-keterangan').focus();
                 return;
             }
 
             if (
-                (state.mode === 'berangkat' || state.mode === 'pulang') &&
-                state.distance !== null &&
-                state.distance > 30
+                !state.gpsReady ||
+                !state.cameraReady ||
+                !state.capturedImage
             ) {
                 showFeedback(
-                    `Anda berada ${state.distance} meter dari lokasi absensi. Batas maksimal 30 meter.`,
+                    'Pastikan GPS aktif, kamera sudah digunakan, dan foto sudah diambil.',
+                    'warning'
+                );
+
+                return;
+            }
+
+            const description =
+                descriptionInput?.value.trim() ?? '';
+
+            if (
+                (state.mode === 'ijin' ||
+                    state.mode === 'dinas-luar') &&
+                description.length < 3
+            ) {
+                showFeedback(
+                    'Keterangan wajib diisi minimal 3 karakter.',
+                    'warning'
+                );
+
+                descriptionInput?.focus();
+
+                return;
+            }
+
+            if (
+                ['berangkat', 'pulang'].includes(state.mode) &&
+                (
+                    state.distance === null ||
+                    state.distance > 30
+                )
+            ) {
+                showFeedback(
+                    'Lokasi harus berada dalam radius maksimal 30 meter dari rumah sakit.',
                     'error'
                 );
+
+                return;
+            }
+
+            const url =
+                state.mode === 'berangkat'
+                    ? endpoints.berangkat
+                    : state.mode === 'pulang'
+                        ? endpoints.pulang
+                        : state.mode === 'ijin'
+                            ? endpoints.ijin
+                            : endpoints.dinasLuar;
+
+            if (!url) {
+                showFeedback(
+                    'URL pengiriman absensi tidak ditemukan.',
+                    'error'
+                );
+
                 return;
             }
 
             state.submitting = true;
-            submitButton.disabled = true;
-            submitLabel.textContent = 'Memvalidasi...';
+            updateSubmitState();
 
             try {
-                const validationResult = await requestValidation();
+                const valid = await requestValidation();
 
-                if (!validationResult) {
+                if (!valid || !instanceActive) {
                     return;
                 }
 
-                if (!state.capturedImage) {
-                    throw new Error('Silakan jepret foto terlebih dahulu.');
-                }
-
-                const image = state.capturedImage;
-
-                const urls = {
-                    berangkat: endpoints.berangkat,
-                    pulang: endpoints.pulang,
-                    ijin: endpoints.ijin,
-                    'dinas-luar': endpoints.dinasLuar,
-                };
-
-                submitLabel.textContent = 'Mengirim Absensi...';
-
-                const response = await fetch(urls[state.mode], {
+                const response = await fetch(url, {
                     method: 'POST',
+                    cache: 'no-store',
+                    credentials: 'same-origin',
+                    signal,
+
                     headers: {
                         'Content-Type': 'application/json',
                         'Accept': 'application/json',
                         'X-CSRF-TOKEN': csrf,
+                        'X-Requested-With': 'XMLHttpRequest',
                     },
+
                     body: JSON.stringify({
-                        image,
+                        image: state.capturedImage,
                         latitude: state.latitude,
                         longitude: state.longitude,
                         keterangan: description,
@@ -1327,236 +2007,386 @@
 
                 const result = await response.json();
 
-                if (!response.ok || result.code !== 200) {
-                    setAbsensiMessage(
+                if (!response.ok || Number(result.code) !== 200) {
+                    setMessage(
                         result.message || 'Absensi gagal diproses.',
                         'danger'
                     );
 
-                    showAbsensiAlert(result, 'warning');
+                    showAlert(result, 'warning');
+
                     return;
                 }
 
-                if (!response.ok || result.code !== 200) {
-                    throw new Error(result.message ?? 'Absensi gagal disimpan.');
+                // Pastikan jenis aksi sesuai respons server.
+                const successAction = result.action || state.mode;
+
+                console.info('Absensi berhasil:', {
+                    action: successAction,
+                    response: result,
+                });
+
+                // Bersihkan keterangan setelah transaksi berhasil.
+                if (descriptionInput) {
+                    descriptionInput.value = '';
                 }
 
-                showFeedback(result.message ?? 'Absensi berhasil disimpan.', 'success');
+                setText(characterCounter, '0 / 1000 karakter');
 
-                $('#absensi-keterangan').value = '';
-                $('#keterangan-counter').textContent = '0 / 1000 karakter';
+                // Bersihkan foto yang sudah berhasil dikirim.
+                state.capturedImage = null;
+
+                photoPreview.hidden = true;
+                photoPreview.removeAttribute('src');
+
+                cameraFrame.classList.remove('is-captured');
+
+                captureButton.hidden = false;
+                retakeButton.hidden = true;
+
+                photoStatus.classList.remove('is-ready');
+
+                photoStatus.textContent =
+                    'Absensi berhasil dikirim. Ambil foto kembali jika diperlukan.';
+
+                // Matikan kamera setelah transaksi berhasil.
+                stopCamera();
+
+                // Ambil kembali status terbaru dari server.
+                state.initLoaded = false;
+                state.initFailed = false;
 
                 await refreshServerState();
 
-                setAbsensiMessage(
-                    result.message || 'Absensi berhasil disimpan.',
+                if (!instanceActive) return;
+
+                // Pertahankan pesan keberhasilan di ringkasan halaman.
+                setMessage(
+                    result.message || 'Transaksi absensi berhasil disimpan.',
                     'success'
                 );
-            } catch (error) {
-                showFeedback(error.message || 'Terjadi kesalahan saat mengirim absensi.', 'error');
-                setAbsensiMessage(
-                    error.message || 'Terjadi kesalahan saat mengirim absensi.',
-                    'danger'
+
+                showFeedback(
+                    result.message || 'Transaksi absensi berhasil disimpan.',
+                    'success'
                 );
+
+                // Tampilkan Swal berdasarkan aksi yang dikonfirmasi controller.
+                await showSuccessAbsensiAlert({
+                    ...result,
+                    action: successAction,
+                });
+
+            } catch (error) {
+                if (
+                    error.name !== 'AbortError' &&
+                    instanceActive
+                ) {
+                    showFeedback(
+                        error.message ||
+                        'Terjadi kesalahan saat mengirim absensi.',
+                        'error'
+                    );
+
+                    setMessage(
+                        error.message ||
+                        'Terjadi kesalahan saat mengirim absensi.',
+                        'danger'
+                    );
+                }
+
             } finally {
-                state.submitting = false;
-                updateSubmitState();
-            }
-        }
-                // Event listener untuk pilihan jenis absensi.
-        root.querySelectorAll('[data-mode]').forEach((button) => {
-            button.addEventListener('click', () => {
-                updateMode(button.dataset.mode);
-            }, { signal: lifecycleSignal });
-        });
-
-        // Tombol kamera.
-        $('#btn-camera-start').addEventListener('click', startCamera, {
-            signal: lifecycleSignal
-        });
-
-        $('#btn-camera-switch').addEventListener('click', switchCamera, {
-            signal: lifecycleSignal
-        });
-
-        $('#btn-camera-mirror').addEventListener('click', () => {
-            state.mirror = !state.mirror;
-            applyMirror();
-        }, { signal: lifecycleSignal });
-
-        // Tombol submit absensi.
-        $('#btn-submit').addEventListener('click', submitAttendance, {
-            signal: lifecycleSignal
-        });
-
-        // Tombol perbarui GPS dan status server.
-        $('#btn-refresh').addEventListener('click', () => {
-            state.initFailed = false;
-            state.initLoaded = false;
-
-            if (state.gpsReady) {
-                refreshServerState();
-            } else {
-                startGps();
-            }
-        }, { signal: lifecycleSignal });
-
-        // Penghitung karakter keterangan.
-        $('#absensi-keterangan').addEventListener('input', (event) => {
-            $('#keterangan-counter').textContent =
-                `${event.target.value.length} / 1000 karakter`;
-        }, { signal: lifecycleSignal });
-
-        // Jalankan jam.
-        updateClock();
-        const clockInterval = window.setInterval(updateClock, 1000);
-
-        // Inisialisasi mode awal.
-        updateMode('berangkat');
-
-        // Mulai GPS dan pemeriksaan status absensi.
-        startGps();
-        updateAbsensiStatus();
-
-        // Tidak otomatis menyalakan kamera sebelum pengguna memberi izin.
-        captureButton.addEventListener('click', takePhoto, {
-            signal: lifecycleSignal
-        });
-
-        retakeButton.addEventListener('click', retakePhoto, {
-            signal: lifecycleSignal
-        });
-
-        // Inisialisasi peta.
-        initializeMap();
-
-        /**
-         * Recovery preview kamera ketika aplikasi kembali terlihat.
-         * Penting untuk Safari dan iOS Home Screen PWA.
-         */
-        const handleVisibilityChange = async () => {
-            if (
-                document.visibilityState !== 'visible' ||
-                !state.cameraReady ||
-                !state.stream
-            ) {
-                return;
-            }
-
-            const track = state.stream.getVideoTracks()[0];
-
-            if (!track || track.readyState !== 'live') {
-                return;
-            }
-
-            // Periksa apakah preview masih menghasilkan frame.
-            if (
-                video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA ||
-                video.videoWidth === 0 ||
-                video.videoHeight === 0
-            ) {
-                try {
-                    await attachCameraStream(state.stream);
-                    applyMirror();
-
-                    console.info('Preview kamera berhasil dipulihkan.');
-                } catch (error) {
-                    console.error('Recovery preview kamera gagal:', error);
-
-                    cameraStatus.textContent = 'Preview terganggu';
-                    cameraDescription.textContent =
-                        'Aktifkan ulang kamera untuk melanjutkan.';
-
+                if (instanceActive) {
+                    state.submitting = false;
+                    updateAbsensiStatus();
                     updateSubmitState();
                 }
             }
-        };
+        }
 
-        document.addEventListener('visibilitychange', handleVisibilityChange, {
-            signal: lifecycleSignal
+        // =====================================================
+        // RESET UI
+        // =====================================================
+
+        function resetInitialUI() {
+            state.mode = 'berangkat';
+
+            state.gpsReady = false;
+            state.latitude = null;
+            state.longitude = null;
+            state.accuracy = null;
+            state.distance = null;
+
+            state.serverState = null;
+
+            state.initLoaded = false;
+            state.initLoading = false;
+            state.initFailed = false;
+
+            state.capturedImage = null;
+
+            setText(panel.badge, 'MEMUAT');
+
+            setText(panel.radius, 'Menunggu GPS...');
+            setText(panel.radiusDetail, 'Batas absensi 30 meter');
+
+            setText(panel.schedule, 'Memuat jadwal...');
+            setText(
+                panel.scheduleDetail,
+                'Memeriksa jadwal hari ini'
+            );
+
+            setText(panel.attendance, 'Memuat status...');
+            setText(
+                panel.attendanceDetail,
+                'Memeriksa riwayat absensi hari ini'
+            );
+
+            setMessage(
+                'Sedang memeriksa status absensi Anda...',
+                'info'
+            );
+
+            setText(gpsStatus, 'Mencari lokasi...');
+            setText(
+                gpsDistance,
+                'Menunggu koordinat GPS perangkat'
+            );
+
+            setText(cameraStatus, 'Belum aktif');
+            setText(cameraDescription, 'Menunggu izin kamera');
+
+            placeholder.hidden = false;
+
+            photoPreview.hidden = true;
+            photoPreview.removeAttribute('src');
+
+            photoStatus.textContent =
+                'Belum ada foto. Aktifkan kamera dan tekan tombol Jepret Foto.';
+
+            photoStatus.classList.remove('is-ready');
+
+            cameraFrame.classList.remove('is-captured');
+
+            captureButton.hidden = false;
+            captureButton.disabled = true;
+
+            retakeButton.hidden = true;
+
+            if (descriptionInput) {
+                descriptionInput.value = '';
+            }
+
+            setText(
+                characterCounter,
+                '0 / 1000 karakter'
+            );
+
+            updateMode('berangkat');
+
+            submitButton.disabled = true;
+        }
+
+        // =====================================================
+        // INISIALISASI HALAMAN
+        // =====================================================
+
+        resetInitialUI();
+
+        initializeMap();
+
+        updateClock();
+
+        clockInterval = window.setInterval(() => {
+            if (instanceActive && root.isConnected) {
+                updateClock();
+            }
+        }, 1000);
+
+        // Pilihan mode absensi.
+        root.querySelectorAll('[data-mode]').forEach(button => {
+            button.addEventListener(
+                'click',
+                () => updateMode(button.dataset.mode),
+                { signal }
+            );
         });
 
-        // Fallback untuk perpindahan halaman browser biasa / PWA.
-        const handlePageHide = () => {
-            if (activeAbsensiCleanup) {
-                activeAbsensiCleanup();
+        // Tombol kamera.
+        cameraStartButton?.addEventListener(
+            'click',
+            startCamera,
+            { signal }
+        );
+
+        cameraSwitchButton?.addEventListener(
+            'click',
+            switchCamera,
+            { signal }
+        );
+
+        cameraMirrorButton?.addEventListener(
+            'click',
+            () => {
+                state.mirror = !state.mirror;
+                applyMirror();
+            },
+            { signal }
+        );
+
+        // Tombol foto.
+        captureButton.addEventListener(
+            'click',
+            takePhoto,
+            { signal }
+        );
+
+        retakeButton.addEventListener(
+            'click',
+            retakePhoto,
+            { signal }
+        );
+
+        // Tombol submit.
+        submitButton.addEventListener(
+            'click',
+            submitAttendance,
+            { signal }
+        );
+
+        // Tombol refresh menjalankan ulang seluruh lifecycle.
+        $root('#btn-refresh')?.addEventListener(
+            'click',
+            restartAbsensi,
+            { signal }
+        );
+
+        // Tombol refresh GPS jika tersedia.
+        $root('#btn-gps-refresh')?.addEventListener(
+            'click',
+            () => {
+                state.initLoaded = false;
+                state.initFailed = false;
+
+                startGps();
+            },
+            { signal }
+        );
+
+        // Penghitung karakter keterangan.
+        descriptionInput?.addEventListener(
+            'input',
+            event => {
+                setText(
+                    characterCounter,
+                    `${event.target.value.length} / 1000 karakter`
+                );
+            },
+            { signal }
+        );
+
+        // Recovery kamera ketika aplikasi kembali terlihat.
+        document.addEventListener(
+            'visibilitychange',
+            async () => {
+                if (
+                    !instanceActive ||
+                    document.visibilityState !== 'visible' ||
+                    !state.stream ||
+                    !state.cameraReady
+                ) {
+                    return;
+                }
+
+                const track = state.stream.getVideoTracks()[0];
+
+                if (!track || track.readyState !== 'live') {
+                    return;
+                }
+
+                if (
+                    video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA ||
+                    !video.videoWidth ||
+                    !video.videoHeight
+                ) {
+                    try {
+                        await attachCameraStream(state.stream);
+
+                        if (instanceActive) {
+                            applyMirror();
+                        }
+                    } catch (error) {
+                        if (instanceActive) {
+                            setText(
+                                cameraStatus,
+                                'Preview terganggu'
+                            );
+
+                            setText(
+                                cameraDescription,
+                                'Aktifkan ulang kamera untuk melanjutkan.'
+                            );
+
+                            updateSubmitState();
+                        }
+                    }
+                }
+            },
+            { signal }
+        );
+
+        // Cleanup ketika browser meninggalkan halaman.
+        pageHideHandler = () => {
+            if (activeAbsensiCleanup === cleanup) {
                 activeAbsensiCleanup = null;
+                cleanup();
             }
         };
 
-        window.addEventListener('pagehide', handlePageHide, { once: true });
+        window.addEventListener(
+            'pagehide',
+            pageHideHandler,
+            { once: true }
+        );
 
-        /**
-         * Cleanup dipanggil setiap kali meninggalkan halaman Absensi,
-         * termasuk navigasi wire:navigate dan pagehide browser.
-         */
-        activeAbsensiCleanup = () => {
-            // Hapus seluruh event listener yang terikat lifecycle ini.
-            lifecycleController.abort();
+        // Jalankan GPS setelah semua listener dan cleanup siap.
+        startGps();
 
-            // Hapus listener pagehide milik instance ini.
-            window.removeEventListener('pagehide', handlePageHide);
-
-            // Hentikan interval jam.
-            window.clearInterval(clockInterval);
-
-            // Hentikan GPS watcher.
-            if (state.watchId !== null && navigator.geolocation) {
-                navigator.geolocation.clearWatch(state.watchId);
-                state.watchId = null;
-            }
-
-            // Hentikan seluruh track kamera.
-            if (state.stream) {
-                state.stream.getTracks().forEach((track) => track.stop());
-                state.stream = null;
-            }
-
-            // Lepaskan stream dari elemen video.
-            video.pause();
-            video.srcObject = null;
-            state.cameraReady = false;
-
-            // Hapus instance Leaflet.
-            if (state.map) {
-                state.map.remove();
-                state.map = null;
-            }
-
-            // Penting untuk DOM snapshot/cache Livewire:
-            // saat halaman dibuka lagi, ia harus diinisialisasi ulang.
-            if (root.dataset.initialized === '1') {
-                root.dataset.initialized = '0';
-            }
-        };
+        updateAbsensiStatus();
+        updateSubmitState();
     }
 
-    // --------------------------------------------------
-    // INITIAL LOAD
-    // --------------------------------------------------
+    // =========================================================
+    // INITIAL PAGE LOAD
+    // =========================================================
 
-    // Halaman pertama kali dibuka.
     if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', initializeAbsensi, {
-            once: true
-        });
+        document.addEventListener(
+            'DOMContentLoaded',
+            initializeAbsensi,
+            { once: true }
+        );
     } else {
         initializeAbsensi();
     }
 
-    // --------------------------------------------------
-    // LIVEWIRE NAVIGATION LIFECYCLE
-    // --------------------------------------------------
+    // =========================================================
+    // LIVEWIRE NAVIGATION
+    // =========================================================
 
-    // Bersihkan instance SEBELUM Livewire mengganti / menyimpan DOM halaman.
     document.addEventListener('livewire:navigating', () => {
         if (activeAbsensiCleanup) {
-            activeAbsensiCleanup();
+            const cleanup = activeAbsensiCleanup;
+
             activeAbsensiCleanup = null;
+
+            cleanup();
         }
     });
 
-    // Jalankan ulang setiap kali navigasi Livewire selesai.
-    document.addEventListener('livewire:navigated', initializeAbsensi);
+    document.addEventListener(
+        'livewire:navigated',
+        initializeAbsensi
+    );
 
 })();

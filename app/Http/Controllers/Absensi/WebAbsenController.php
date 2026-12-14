@@ -119,7 +119,15 @@ class WebAbsenController extends Controller
             'lewat_hari' => $schedule['lewat_hari'],
         ]);
 
-        return $this->legacy->executeBerangkat($request);
+        $response = $this->legacy->executeBerangkat($request);
+
+        return $this->withSuccessMessage(
+            $response,
+            'berangkat',
+            'Absensi Berangkat Berhasil!',
+            'Absensi berangkat Anda berhasil dicatat.',
+            'Selamat bekerja. Pastikan Anda menjalankan tugas sesuai jadwal yang telah ditentukan.'
+        );
     }
 
     /*
@@ -143,7 +151,15 @@ class WebAbsenController extends Controller
             'pegawai' => Auth::id(),
         ]);
 
-        return $this->legacy->executePulang($request);
+        $response = $this->legacy->executePulang($request);
+
+        return $this->withSuccessMessage(
+            $response,
+            'pulang',
+            'Absensi Pulang Berhasil!',
+            'Absensi pulang Anda berhasil dicatat.',
+            'Terima kasih atas dedikasi dan pelayanan Anda hari ini. Selamat beristirahat.'
+        );
     }
 
     /*
@@ -179,7 +195,15 @@ class WebAbsenController extends Controller
             'lewat_hari' => $schedule['lewat_hari'] ?? 0,
         ]);
 
-        return $this->legacy->executeIjin($request);
+        $response = $this->legacy->executeIjin($request);
+
+        return $this->withSuccessMessage(
+            $response,
+            'ijin',
+            'Pengajuan Ijin Berhasil!',
+            'Pengajuan ijin Anda berhasil dikirim.',
+            'Pengajuan telah tersimpan di sistem. Silakan menunggu proses tindak lanjut sesuai ketentuan yang berlaku.'
+        );
     }
 
     /*
@@ -260,9 +284,14 @@ class WebAbsenController extends Controller
             DB::commit();
 
             return response()->json([
-                'title' => 'Pengajuan Berhasil',
-                'message' => 'Pengajuan Dinas Luar berhasil dikirimkan. Silakan melanjutkan aktivitas dinas Anda.',
                 'code' => 200,
+                'success' => true,
+                'action' => 'dinas-luar',
+                'title' => 'Pengajuan Dinas Luar Berhasil!',
+                'message' => 'Pengajuan Dinas Luar Anda berhasil dikirim.',
+                'detail' => 'Pengajuan telah tersimpan di sistem. Silakan melanjutkan aktivitas dinas Anda.',
+                'occurred_at' => Carbon::now('Asia/Jakarta')
+                    ->translatedFormat('d F Y, H:i') . ' WIB',
             ]);
         } catch (Throwable $e) {
             DB::rollBack();
@@ -279,6 +308,40 @@ class WebAbsenController extends Controller
                 'code' => 500,
             ], 500);
         }
+    }
+
+    /**
+     * Menyeragamkan respons sukses transaksi absensi
+     * agar dapat ditampilkan oleh SweetAlert di frontend.
+     */
+    private function withSuccessMessage(
+        JsonResponse $response,
+        string $action,
+        string $title,
+        string $message,
+        ?string $detail = null
+    ): JsonResponse {
+        $payload = $response->getData(true);
+
+        // Jangan mengubah respons gagal dari controller legacy.
+        if (
+            $response->getStatusCode() >= 400 ||
+            (int) ($payload['code'] ?? 0) !== 200
+        ) {
+            return $response;
+        }
+
+        $payload['title'] = $title;
+        $payload['message'] = $message;
+        $payload['detail'] = $detail;
+        $payload['action'] = $action;
+        $payload['occurred_at'] = Carbon::now('Asia/Jakarta')
+            ->translatedFormat('d F Y, H:i') . ' WIB';
+
+        return response()->json(
+            $payload,
+            $response->getStatusCode()
+        );
     }
 
     /*
