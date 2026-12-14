@@ -172,6 +172,11 @@
         let pageHideHandler = null;
         let instanceActive = true;
 
+        // Pengaman agar permintaan kamera lama tidak menimpa
+        // permintaan kamera dari halaman / lifecycle yang baru.
+        let cameraRequestId = 0;
+        let cameraStarting = false;
+
         const initController = new AbortController();
 
         const required = [
@@ -219,6 +224,10 @@
 
             instanceActive = false;
 
+            // Batalkan seluruh proses permintaan kamera yang masih berjalan.
+            cameraRequestId++;
+            cameraStarting = false;
+
             lifecycle.abort();
             initController.abort();
 
@@ -239,16 +248,26 @@
                 state.watchId = null;
             }
 
+            // Lepaskan seluruh track kamera sebelum halaman ditinggalkan.
             if (state.stream) {
-                state.stream.getTracks().forEach(track => track.stop());
+                state.stream.getTracks().forEach(track => {
+                    try {
+                        track.stop();
+                    } catch (_) {}
+                });
+
                 state.stream = null;
             }
 
             try {
                 video.pause();
+                video.srcObject = null;
+
+                // Reset elemen video agar tidak menyimpan frame lama.
+                video.load();
             } catch (_) {}
 
-            video.srcObject = null;
+            state.cameraReady = false;
 
             state.cameraReady = false;
             state.capturedImage = null;
@@ -1469,67 +1488,106 @@
             });
         }
 
+        function applyMirror() {
+            video.style.transform =
+                state.cameraFacing === 'user' && state.mirror
+                    ? 'scaleX(-1)'
+                    : 'none';
+        }
+
+        /**
+         * Memasang stream kamera ke elemen video.
+         * Listener kesiapan video diperiksa setelah play(),
+         * termasuk jika frame sudah tersedia lebih dahulu.
+         */
         async function attachCameraStream(stream) {
-            const attach = async () => {
-                video.pause();
-                video.srcObject = null;
-
-                await new Promise(resolve => {
-                    requestAnimationFrame(resolve);
-                });
-
-                video.srcObject = stream;
-
-                await video.play();
-
-                await waitForVideoReady(4000);
-            };
-
-            try {
-                await attach();
-            } catch (error) {
-                if (!stream.active) {
-                    throw new Error(
-                        'Stream kamera sudah tidak aktif.'
-                    );
-                }
-
-                video.pause();
-                video.srcObject = null;
-
-                await new Promise(resolve => {
-                    setTimeout(resolve, 300);
-                });
-
-                await attach();
+            if (!stream || !stream.active) {
+                throw new Error('Stream kamera tidak aktif.');
             }
 
+            const videoTrack = stream.getVideoTracks()[0];
+
+            if (!videoTrack || videoTrack.readyState !== 'live') {
+                throw new Error('Track kamera tidak tersedia atau sudah berhenti.');
+            }
+
+            // Konfigurasi wajib untuk mobile browser / iOS.
+            video.setAttribute('autoplay', '');
+            video.setAttribute('muted', '');
+            video.setAttribute('playsinline', '');
+            video.setAttribute('webkit-playsinline', '');
+
+            video.autoplay = true;
+            video.muted = true;
+            video.playsInline = true;
+
+            // Pasang stream baru.
+            video.srcObject = stream;
+
+            // Beri browser kesempatan memasang stream ke elemen video.
+            await new Promise(resolve => {
+                requestAnimationFrame(() => resolve());
+            });
+
+            try {
+                await video.play();
+            } catch (error) {
+                // Mobile browser dapat menolak autoplay jika konfigurasi
+                // video belum siap. Tetap propagasikan error agar ditangani.
+                throw error;
+            }
+
+            // Tunggu sampai video benar-benar menghasilkan frame.
+            await waitForVideoReady(8000);
+
             if (
+                !stream.active ||
                 video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA ||
-                !video.videoWidth ||
-                !video.videoHeight
+                video.videoWidth <= 0 ||
+                video.videoHeight <= 0
             ) {
                 throw new Error(
-                    'Kamera aktif tetapi gambar belum dapat ditampilkan.'
+                    'Kamera berhasil diakses, tetapi gambar belum dapat ditampilkan.'
                 );
             }
         }
 
+        /**
+         * Menghentikan kamera dan membersihkan elemen video.
+         *
+         * Setiap pemanggilan akan membatalkan request kamera sebelumnya.
+         */
         function stopCamera() {
-            if (state.stream) {
-                state.stream
-                    .getTracks()
-                    .forEach(track => track.stop());
-            }
+            cameraRequestId++;
+            cameraStarting = false;
+
+            const oldStream = state.stream;
 
             state.stream = null;
-
-            video.pause();
-            video.srcObject = null;
-
             state.cameraReady = false;
 
+            if (oldStream) {
+                oldStream.getTracks().forEach(track => {
+                    try {
+                        track.stop();
+                    } catch (_) {}
+                });
+            }
+
+            try {
+                video.pause();
+                video.srcObject = null;
+
+                // Penting untuk reset elemen video pada mobile browser.
+                video.load();
+            } catch (error) {
+                console.warn('Gagal membersihkan elemen kamera:', error);
+            }
+
             placeholder.hidden = false;
+
+            setText(cameraStatus, 'Belum aktif');
+            setText(cameraDescription, 'Menunggu izin kamera');
 
             if (cameraSwitchButton) {
                 cameraSwitchButton.disabled = true;
@@ -1542,14 +1600,21 @@
             updateSubmitState();
         }
 
-        function applyMirror() {
-            video.style.transform =
-                state.cameraFacing === 'user' && state.mirror
-                    ? 'scaleX(-1)'
-                    : 'none';
-        }
-
+        /**
+         * Mengaktifkan kamera.
+         *
+         * Menggunakan jeda pelepasan perangkat agar kamera mobile
+         * tidak diminta kembali ketika sesi sebelumnya belum dilepas.
+         */
         async function startCamera() {
+            if (cameraStarting) {
+                return;
+            }
+
+            if (!instanceActive || !root.isConnected) {
+                return;
+            }
+
             if (!window.isSecureContext) {
                 showFeedback(
                     'Kamera memerlukan HTTPS atau localhost.',
@@ -1568,44 +1633,83 @@
                 return;
             }
 
+            // Lepaskan stream sebelumnya terlebih dahulu.
             stopCamera();
 
+            // ID khusus untuk request ini.
+            // Jika halaman berpindah atau request baru dimulai,
+            // request lama tidak boleh memasang stream.
+            const requestId = ++cameraRequestId;
+
+            cameraStarting = true;
+
+            if (cameraStartButton) {
+                cameraStartButton.disabled = true;
+            }
+
             setText(cameraStatus, 'Mengaktifkan...');
+
             setText(
                 cameraDescription,
-                'Meminta izin kamera perangkat'
+                'Menghubungkan ke kamera perangkat...'
             );
 
             try {
-                video.setAttribute('autoplay', '');
-                video.setAttribute('muted', '');
-                video.setAttribute('playsinline', '');
+                /*
+                * Beri waktu kepada sistem operasi mobile untuk
+                * benar-benar melepaskan sesi kamera sebelumnya.
+                *
+                * Ini penting setelah Livewire navigate atau
+                * ketika kamera diaktifkan kembali.
+                */
+                await new Promise(resolve => {
+                    window.setTimeout(resolve, 500);
+                });
 
-                video.muted = true;
-                video.playsInline = true;
-                video.autoplay = true;
+                // Pastikan halaman dan request masih valid.
+                if (
+                    !instanceActive ||
+                    !root.isConnected ||
+                    requestId !== cameraRequestId
+                ) {
+                    return;
+                }
 
-                const stream =
-                    await navigator.mediaDevices.getUserMedia({
-                        audio: false,
+                const constraints = {
+                    audio: false,
 
-                        video: {
-                            facingMode: {
-                                ideal: state.cameraFacing,
-                            },
-
-                            width: {
-                                ideal: 1280,
-                            },
-
-                            height: {
-                                ideal: 720,
-                            },
+                    video: {
+                        facingMode: {
+                            ideal: state.cameraFacing,
                         },
+
+                        width: {
+                            ideal: 1280,
+                        },
+
+                        height: {
+                            ideal: 720,
+                        },
+                    },
+                };
+
+                // Menggunakan izin kamera yang sudah diberikan browser.
+                const stream =
+                    await navigator.mediaDevices.getUserMedia(constraints);
+
+                // Jika user berpindah halaman ketika dialog izin terbuka,
+                // jangan pasang stream pada halaman yang sudah tidak aktif.
+                if (
+                    !instanceActive ||
+                    !root.isConnected ||
+                    requestId !== cameraRequestId
+                ) {
+                    stream.getTracks().forEach(track => {
+                        try {
+                            track.stop();
+                        } catch (_) {}
                     });
 
-                if (!instanceActive || !root.isConnected) {
-                    stream.getTracks().forEach(track => track.stop());
                     return;
                 }
 
@@ -1613,10 +1717,21 @@
 
                 await attachCameraStream(stream);
 
-                if (!instanceActive || !root.isConnected) {
-                    stream.getTracks().forEach(track => track.stop());
+                // Periksa kembali setelah proses menunggu frame selesai.
+                if (
+                    !instanceActive ||
+                    !root.isConnected ||
+                    requestId !== cameraRequestId
+                ) {
+                    stream.getTracks().forEach(track => {
+                        try {
+                            track.stop();
+                        } catch (_) {}
+                    });
 
-                    state.stream = null;
+                    if (state.stream === stream) {
+                        state.stream = null;
+                    }
 
                     return;
                 }
@@ -1624,6 +1739,7 @@
                 applyMirror();
 
                 state.cameraReady = true;
+
                 placeholder.hidden = true;
 
                 setText(cameraStatus, 'Aktif');
@@ -1643,41 +1759,66 @@
                     cameraMirrorButton.disabled = false;
                 }
 
+                hideFeedback();
+
                 updateSubmitState();
 
             } catch (error) {
-                if (!instanceActive || !root.isConnected) {
+                // Abaikan error dari request yang sudah dibatalkan.
+                if (
+                    !instanceActive ||
+                    !root.isConnected ||
+                    requestId !== cameraRequestId
+                ) {
                     return;
                 }
 
                 state.cameraReady = false;
 
                 if (state.stream) {
-                    state.stream
-                        .getTracks()
-                        .forEach(track => track.stop());
+                    state.stream.getTracks().forEach(track => {
+                        try {
+                            track.stop();
+                        } catch (_) {}
+                    });
                 }
 
                 state.stream = null;
-                video.srcObject = null;
+
+                try {
+                    video.pause();
+                    video.srcObject = null;
+                    video.load();
+                } catch (_) {}
+
+                placeholder.hidden = false;
 
                 setText(cameraStatus, 'Tidak aktif');
 
                 const errors = {
                     NotAllowedError:
-                        'Periksa izin kamera pada pengaturan browser atau aplikasi PWA.',
+                        'Izin kamera tidak diberikan. Periksa izin kamera pada pengaturan browser atau aplikasi.',
+
+                    PermissionDeniedError:
+                        'Akses kamera ditolak oleh browser. Periksa pengaturan izin kamera.',
 
                     NotFoundError:
                         'Perangkat tidak memiliki kamera yang dapat digunakan.',
 
                     NotReadableError:
-                        'Kamera mungkin sedang digunakan aplikasi lain. Tutup aplikasi tersebut lalu coba kembali.',
+                        'Kamera belum dapat digunakan. Kamera mungkin masih dipakai aplikasi lain atau sesi sebelumnya belum dilepas. Tunggu sebentar lalu coba kembali.',
 
                     OverconstrainedError:
                         'Perangkat tidak mendukung konfigurasi kamera yang diminta.',
 
                     AbortError:
-                        'Terjadi gangguan saat mengaktifkan kamera. Silakan coba kembali.',
+                        'Proses membuka kamera terganggu. Silakan coba kembali.',
+
+                    SecurityError:
+                        'Browser tidak mengizinkan akses kamera. Pastikan halaman menggunakan HTTPS.',
+
+                    InvalidStateError:
+                        'Halaman belum siap menggunakan kamera. Silakan coba kembali.',
                 };
 
                 setText(
@@ -1688,11 +1829,25 @@
                 showFeedback(
                     errors[error.name] ||
                     error.message ||
-                    'Tidak dapat mengaktifkan kamera.',
+                    'Tidak dapat mengaktifkan kamera. Silakan coba kembali.',
                     'error'
                 );
 
+                console.error('Gagal mengaktifkan kamera:', error);
+
                 updateSubmitState();
+
+            } finally {
+                // Jangan mengubah status request baru dari request lama.
+                if (requestId === cameraRequestId) {
+                    cameraStarting = false;
+
+                    if (cameraStartButton) {
+                        cameraStartButton.disabled = false;
+                    }
+
+                    updateSubmitState();
+                }
             }
         }
 
@@ -1795,6 +1950,10 @@
         }
 
         async function switchCamera() {
+            if (cameraStarting) {
+                return;
+            }
+
             state.cameraFacing =
                 state.cameraFacing === 'user'
                     ? 'environment'
