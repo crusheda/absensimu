@@ -157,6 +157,7 @@
             initFailed: false,
 
             serverState: null,
+            serverTimeOffset: 0,
 
             capturedImage: null,
 
@@ -539,13 +540,19 @@
         function updateClock() {
             const clock = $root('#absensi-clock');
 
-            if (!clock) return;
+            if (clock) {
+                const clockTime = new Date(
+                    Date.now() + (state.serverTimeOffset || 0)
+                );
 
-            clock.textContent =
-                new Date().toLocaleTimeString('id-ID', {
-                    hour12: false,
-                    timeZone: 'Asia/Jakarta',
-                }) + ' WIB';
+                clock.textContent =
+                    clockTime.toLocaleTimeString('id-ID', {
+                        hour12: false,
+                        timeZone: 'Asia/Jakarta',
+                    }) + ' WIB';
+            }
+
+            updateSubmitState();
         }
 
         function calculateDistance(lat1, lng1, lat2, lng2) {
@@ -1082,13 +1089,213 @@
         }
 
         // =====================================================
-        // VALIDASI MODE DAN TOMBOL SUBMIT
+        // STATUS DINAMIS TOMBOL ABSENSI
         // =====================================================
 
-        function isModeAllowed(mode) {
+        /**
+         * Mengambil waktu Jakarta berdasarkan waktu server.
+         */
+        function getJakartaNow() {
+            const referenceTime = new Date(
+                Date.now() + (state.serverTimeOffset || 0)
+            );
+
+            const parts = new Intl.DateTimeFormat('en-GB', {
+                timeZone: 'Asia/Jakarta',
+                year: 'numeric',
+                month: '2-digit',
+                day: '2-digit',
+                hour: '2-digit',
+                minute: '2-digit',
+                hourCycle: 'h23',
+            }).formatToParts(referenceTime);
+
+            const getPart = type =>
+                parts.find(part => part.type === type)?.value ?? '00';
+
+            const year = getPart('year');
+            const month = getPart('month');
+            const day = getPart('day');
+            const hour = Number(getPart('hour'));
+            const minute = Number(getPart('minute'));
+
+            return {
+                dateKey: `${year}-${month}-${day}`,
+                minutes: (hour * 60) + minute,
+            };
+        }
+
+        /**
+         * Mengambil jam dan menit dari:
+         * 08:00:00
+         * 2026-12-14 08:00:00
+         * 2026-12-14T08:00:00
+         */
+        function parseTimeMinutes(value) {
+            if (!value) return null;
+
+            const match = String(value).match(
+                /(?:^|[T\s])(\d{1,2}):(\d{2})(?::\d{2})?/
+            );
+
+            if (!match) return null;
+
+            const hour = Number(match[1]);
+            const minute = Number(match[2]);
+
+            if (
+                !Number.isInteger(hour) ||
+                !Number.isInteger(minute) ||
+                hour < 0 ||
+                hour > 23 ||
+                minute < 0 ||
+                minute > 59
+            ) {
+                return null;
+            }
+
+            return (hour * 60) + minute;
+        }
+
+        /**
+         * Mengambil tanggal dari format datetime.
+         */
+        function parseDateKey(value) {
+            if (!value) return null;
+
+            const match = String(value).match(
+                /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/
+            );
+
+            if (!match) return null;
+
+            return [
+                match[1],
+                String(match[2]).padStart(2, '0'),
+                String(match[3]).padStart(2, '0'),
+            ].join('-');
+        }
+
+        /**
+         * Menambahkan hari pada tanggal YYYY-MM-DD.
+         */
+        function addDateDays(dateKey, days) {
+            if (!dateKey) return null;
+
+            const [year, month, day] = dateKey
+                .split('-')
+                .map(Number);
+
+            const date = new Date(
+                Date.UTC(year, month - 1, day + days)
+            );
+
+            return date.toISOString().slice(0, 10);
+        }
+
+        /**
+         * Memeriksa apakah waktu mulai shift sudah tercapai.
+         */
+        function isShiftStartReached(shift) {
+            const startMinutes = parseTimeMinutes(
+                shift?.berangkat
+            );
+
+            if (startMinutes === null) {
+                return false;
+            }
+
+            const now = getJakartaNow();
+
+            const shiftDate = parseDateKey(shift?.berangkat);
+
+            if (shiftDate) {
+                if (now.dateKey > shiftDate) return true;
+                if (now.dateKey < shiftDate) return false;
+            }
+
+            return now.minutes >= startMinutes;
+        }
+
+        /**
+         * Memeriksa apakah waktu pulang sudah tercapai.
+         *
+         * Mengutamakan ref_jam_pulang dan ref_jam_masuk
+         * dari data absensi agar shift malam tetap benar.
+         */
+        function isPulangTimeReached(attendance, shift) {
+            if (!attendance) return false;
+
+            const startValue =
+                attendance.ref_jam_masuk ||
+                shift?.berangkat;
+
+            const endValue =
+                attendance.ref_jam_pulang ||
+                shift?.pulang;
+
+            const startMinutes = parseTimeMinutes(startValue);
+            const endMinutes = parseTimeMinutes(endValue);
+
+            if (endMinutes === null) {
+                return false;
+            }
+
+            const now = getJakartaNow();
+
+            // Jika ref_jam_pulang sudah berupa datetime,
+            // gunakan tanggal yang disimpan oleh server.
+            let endDate = parseDateKey(endValue);
+
+            if (!endDate) {
+                const attendanceDate =
+                    parseDateKey(attendance.tgl_in) ||
+                    now.dateKey;
+
+                const overnight =
+                    startMinutes !== null &&
+                    endMinutes <= startMinutes;
+
+                endDate = overnight
+                    ? addDateDays(attendanceDate, 1)
+                    : attendanceDate;
+            }
+
+            if (now.dateKey > endDate) {
+                return true;
+            }
+
+            if (now.dateKey < endDate) {
+                return false;
+            }
+
+            return now.minutes >= endMinutes;
+        }
+
+        /**
+         * Menghitung status ketersediaan seluruh tombol.
+         *
+         * Sumber data:
+         * data.jadwal
+         * data.shift
+         * data.show
+         * data.showMalam
+         * data.ijin
+         * data.oncall
+         */
+        function getModeAvailability() {
+            const disabled = {
+                berangkat: false,
+                pulang: false,
+                ijin: false,
+                'dinas-luar': false,
+            };
+
             const data = state.serverState;
 
-            if (!data) return false;
+            if (!data) {
+                return disabled;
+            }
 
             const jadwal = data.jadwal;
             const shift = data.shift;
@@ -1103,64 +1310,256 @@
                 show && !show.tgl_out
             );
 
-            const completedToday = Boolean(
-                show && show.tgl_out
-            );
-
             const openOvernight = Boolean(
                 showMalam && !showMalam.tgl_out
             );
 
+            const completedToday = Boolean(
+                show && show.tgl_out
+            );
+
+            const completedOvernight = Boolean(
+                showMalam && showMalam.tgl_out
+            );
+
+            const completed = Boolean(
+                completedToday || completedOvernight
+            );
+
+            const openAttendance = Boolean(
+                openToday || openOvernight
+            );
+
+            const anyAttendance = Boolean(
+                show ||
+                showMalam ||
+                ijin ||
+                dinasLuar
+            );
+
+            // Jadwal yang masih menunggu validasi tidak boleh digunakan.
             if (
                 jadwal &&
                 Number(jadwal.progress) === 2
             ) {
-                return false;
+                return disabled;
             }
 
-            if (completedToday || ijin || dinasLuar) {
-                return false;
+            // Semua tombol dikunci jika absensi sudah selesai,
+            // atau sudah melakukan pengajuan ijin/dinas luar.
+            if (
+                completed ||
+                ijin ||
+                dinasLuar
+            ) {
+                return disabled;
             }
+
+            const startMinutes = parseTimeMinutes(
+                shift?.berangkat
+            );
+
+            const endMinutes = parseTimeMinutes(
+                shift?.pulang
+            );
 
             const hasWorkingShift = Boolean(
                 shift &&
-                !(
-                    shift.berangkat === '00:00:00' &&
-                    shift.pulang === '00:00:00'
-                )
+                startMinutes !== null &&
+                endMinutes !== null &&
+                !(startMinutes === 0 && endMinutes === 0)
             );
 
-            if (mode === 'pulang') {
-                return (
-                    state.distance !== null &&
-                    state.distance <= 30 &&
-                    (openToday || openOvernight)
+            const approvedSchedule = Boolean(
+                jadwal &&
+                Number(jadwal.progress) === 3 &&
+                hasWorkingShift
+            );
+
+            // -------------------------------------------------
+            // BERANGKAT
+            // -------------------------------------------------
+
+            // Hanya tersedia jika:
+            // 1. Jadwal sudah divalidasi.
+            // 2. Shift tersedia.
+            // 3. Belum ada absensi hari ini.
+            // 4. Sudah memasuki waktu berangkat.
+            const canBerangkat = Boolean(
+                approvedSchedule &&
+                !anyAttendance &&
+                isShiftStartReached(shift)
+            );
+
+            // -------------------------------------------------
+            // PULANG
+            // -------------------------------------------------
+
+            // Jika sudah berangkat, tombol Pulang hanya tersedia
+            // ketika waktu pulang shift sudah tercapai.
+            //
+            // Untuk shift malam, gunakan data referensi waktu
+            // yang tersimpan pada record absensi.
+            const activeAttendance = openToday
+                ? show
+                : openOvernight
+                    ? showMalam
+                    : null;
+
+            const canPulang = Boolean(
+                openAttendance &&
+                isPulangTimeReached(activeAttendance, shift)
+            );
+
+            // -------------------------------------------------
+            // IJIN DAN DINAS LUAR
+            // -------------------------------------------------
+
+            // Hanya tersedia jika:
+            // 1. Jadwal sudah divalidasi.
+            // 2. Shift tersedia.
+            // 3. Belum ada transaksi absensi apa pun.
+            const canRequestPermission = Boolean(
+                approvedSchedule &&
+                !anyAttendance
+            );
+
+            return {
+                berangkat: canBerangkat,
+                pulang: canPulang,
+                ijin: canRequestPermission,
+                'dinas-luar': canRequestPermission,
+            };
+        }
+
+        /**
+         * Menyinkronkan class active dan disabled seluruh tombol.
+         *
+         * Berangkat dan Pulang dipilih otomatis.
+         * Ijin dan Dinas Luar tetap mengikuti pilihan manual.
+         */
+        function syncModeButtons() {
+            const availability = getModeAvailability();
+
+            const previousMode = state.mode;
+
+            const manualMode = [
+                'ijin',
+                'dinas-luar',
+            ].includes(state.mode);
+
+            // Pertahankan pilihan manual selama masih tersedia.
+            if (
+                manualMode &&
+                availability[state.mode]
+            ) {
+                // Pilihan manual tetap dipertahankan.
+            } else if (availability.pulang) {
+                state.mode = 'pulang';
+            } else if (availability.berangkat) {
+                state.mode = 'berangkat';
+            } else {
+                // Tidak ada mode otomatis yang aktif.
+                state.mode = 'berangkat';
+            }
+
+            const canInteract = Boolean(
+                !state.initLoading &&
+                !state.initFailed &&
+                !state.submitting
+            );
+
+            root.querySelectorAll('[data-mode]').forEach(button => {
+                const mode = button.dataset.mode;
+
+                const available = Boolean(
+                    availability[mode]
+                );
+
+                const enabled = available && canInteract;
+
+                const active = Boolean(
+                    enabled &&
+                    mode === state.mode
+                );
+
+                button.disabled = !enabled;
+
+                button.classList.toggle(
+                    'active',
+                    active
+                );
+
+                button.setAttribute(
+                    'aria-pressed',
+                    active ? 'true' : 'false'
+                );
+
+                button.setAttribute(
+                    'aria-disabled',
+                    enabled ? 'false' : 'true'
+                );
+            });
+
+            // Perbarui keterangan dan label sesuai mode terpilih.
+            const needsDescription = [
+                'ijin',
+                'dinas-luar',
+            ].includes(state.mode);
+
+            if (descriptionWrap) {
+                descriptionWrap.hidden = !needsDescription;
+            }
+
+            setText(
+                modeDescription,
+                descriptions[state.mode]
+            );
+
+            if (!state.submitting && !state.initLoading) {
+                setText(
+                    submitLabel,
+                    labels[state.mode]
                 );
             }
 
-            if (mode === 'berangkat') {
-                return (
-                    state.distance !== null &&
-                    state.distance <= 30 &&
-                    !openToday &&
-                    hasWorkingShift
-                );
-            }
+            return previousMode !== state.mode;
+        }
+
+        // =====================================================
+        // VALIDASI MODE DAN TOMBOL SUBMIT
+        // =====================================================
+        function isModeAllowed(mode) {
+            const availability = getModeAvailability();
 
             if (
-                mode === 'ijin' ||
-                mode === 'dinas-luar'
+                !availability[mode] ||
+                state.initLoading ||
+                state.initFailed
             ) {
+                return false;
+            }
+
+            // Berangkat dan Pulang tetap harus memenuhi radius GPS.
+            if (['berangkat', 'pulang'].includes(mode)) {
                 return (
-                    !openToday &&
-                    (hasWorkingShift || openOvernight)
+                    state.distance !== null &&
+                    state.distance <= 30
                 );
             }
 
-            return false;
+            // Ijin dan Dinas Luar tidak menggunakan radius GPS.
+            return true;
         }
 
         function updateSubmitState() {
+            // Sinkronisasi seluruh tombol berdasarkan kondisi terbaru.
+            const modeChanged = syncModeButtons();
+
+            if (modeChanged) {
+                updateAbsensiStatus();
+            }
+
             const modeReady = isModeAllowed(state.mode);
 
             submitButton.disabled = !(
@@ -1182,20 +1581,28 @@
 
             if (state.submitting) {
                 submitLabel.textContent = 'Mengirim Absensi...';
+
             } else if (state.initLoading) {
                 submitLabel.textContent = 'Memuat Status Absensi...';
+
             } else if (state.initFailed) {
                 submitLabel.textContent = 'Gagal Memuat Status - Perbarui';
+
             } else if (!state.gpsReady) {
                 submitLabel.textContent = 'Menunggu Lokasi GPS';
+
             } else if (!state.cameraReady) {
                 submitLabel.textContent = 'Aktifkan Kamera Terlebih Dahulu';
+
             } else if (!state.capturedImage) {
                 submitLabel.textContent = 'Jepret Foto Terlebih Dahulu';
+
             } else if (!state.serverState) {
                 submitLabel.textContent = 'Status Absensi Belum Dimuat';
+
             } else if (!modeReady) {
                 submitLabel.textContent = 'Absensi Belum Tersedia';
+
             } else {
                 submitLabel.textContent = labels[state.mode];
             }
@@ -1265,7 +1672,19 @@
                     );
                 }
 
+                // Simpan selisih waktu server dengan waktu perangkat.
+                if (result.server_now) {
+                    const serverTimestamp = Date.parse(result.server_now);
+
+                    if (Number.isFinite(serverTimestamp)) {
+                        state.serverTimeOffset =
+                            serverTimestamp - Date.now();
+                    }
+                }
+
+                // Simpan seluruh status absensi dari server.
                 state.serverState = result;
+
                 state.initLoaded = true;
                 state.initFailed = false;
 
@@ -2127,42 +2546,25 @@
         // =====================================================
         // MODE ABSENSI
         // =====================================================
-
         function updateMode(mode) {
             if (!Object.prototype.hasOwnProperty.call(labels, mode)) {
                 return;
             }
 
-            state.mode = mode;
+            const availability = getModeAvailability();
 
-            root.querySelectorAll('[data-mode]').forEach(button => {
-                const active = button.dataset.mode === mode;
-
-                button.classList.toggle('active', active);
-
-                button.setAttribute(
-                    'aria-pressed',
-                    active ? 'true' : 'false'
-                );
-            });
-
-            const needsDescription =
-                mode === 'ijin' ||
-                mode === 'dinas-luar';
-
-            if (descriptionWrap) {
-                descriptionWrap.hidden = !needsDescription;
+            // Jangan izinkan pemilihan mode yang sedang disabled.
+            // Pengecualian untuk pemanggilan awal saat reset.
+            if (
+                !availability[mode] &&
+                mode !== state.mode
+            ) {
+                return;
             }
 
-            setText(
-                modeDescription,
-                descriptions[mode]
-            );
+            state.mode = mode;
 
-            setText(
-                submitLabel,
-                labels[mode]
-            );
+            syncModeButtons();
 
             hideFeedback();
 
@@ -2439,6 +2841,7 @@
             state.distance = null;
 
             state.serverState = null;
+            state.serverTimeOffset = 0;
 
             state.initLoaded = false;
             state.initLoading = false;

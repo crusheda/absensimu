@@ -30,7 +30,6 @@ class WebAbsenController extends Controller
     | INIT DAN INFORMASI GPS
     |--------------------------------------------------------------------------
     */
-
     public function init(Request $request): JsonResponse
     {
         $validated = $request->validate([
@@ -43,7 +42,19 @@ class WebAbsenController extends Controller
             'lokasi' => $validated['latitude'] . ',' . $validated['longitude'],
         ]);
 
-        return $this->legacy->init($request);
+        // Ambil seluruh status absensi dari controller legacy.
+        $response = $this->legacy->init($request);
+
+        $payload = $response->getData(true);
+
+        // Sertakan waktu server sebagai acuan perhitungan jadwal.
+        $payload['server_now'] = Carbon::now('Asia/Jakarta')
+            ->toIso8601String();
+
+        return response()->json(
+            $payload,
+            $response->getStatusCode()
+        );
     }
 
     public function distance(Request $request): JsonResponse

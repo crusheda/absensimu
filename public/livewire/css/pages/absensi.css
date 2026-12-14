@@ -400,6 +400,40 @@
     background: var(--absensi-primary-soft);
 }
 
+/* =========================================================
+   MODE PULANG - ACTIVE MERAH
+========================================================= */
+
+.absensi-mode.active[data-mode="pulang"] {
+    border-color: var(--absensi-danger);
+
+    background: color-mix(
+        in srgb,
+        var(--absensi-danger) 10%,
+        transparent
+    );
+}
+
+.absensi-mode.active[data-mode="pulang"] > i {
+    color: var(--absensi-danger);
+}
+
+/* =========================================================
+   MODE ABSENSI - DISABLED
+========================================================= */
+
+.absensi-mode:disabled {
+    opacity: .42;
+    cursor: not-allowed;
+    transform: none;
+}
+
+.absensi-mode:disabled:hover {
+    border-color: var(--absensi-border);
+    background: transparent;
+    transform: none;
+}
+
 .absensi-mode > i {
     color: var(--absensi-primary);
     font-size: 21px;
