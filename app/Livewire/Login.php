@@ -4,6 +4,7 @@ namespace App\Livewire;
 
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -43,12 +44,55 @@ class Login extends Component
             ]);
         }
 
+        /*
+        |--------------------------------------------------------------------------
+        | CEK STATUS AKUN
+        |--------------------------------------------------------------------------
+        */
+
+        $provider = config(
+            'auth.guards.' . Auth::getDefaultDriver() . '.provider'
+        );
+
+        $modelClass = config("auth.providers.{$provider}.model");
+
+        if (!$modelClass || !class_exists($modelClass)) {
+            throw new \RuntimeException(
+                'Model autentikasi tidak ditemukan.'
+            );
+        }
+
+        $model = new $modelClass();
+
+        $account = DB::connection($model->getConnectionName())
+            ->table($model->getTable())
+            ->where('name', $validated['name'])
+            ->first(['status', 'deleted_at']);
+
+        if (
+            $account &&
+            (
+                (int) $account->status === 1 ||
+                !is_null($account->deleted_at)
+            )
+        ) {
+            throw ValidationException::withMessages([
+                'name' => 'Akun Anda telah dinonaktifkan. Silakan melakukan konfirmasi kepada bagian SDI.',
+            ]);
+        }
+
+        /*
+        |--------------------------------------------------------------------------
+        | AUTENTIKASI
+        |--------------------------------------------------------------------------
+        */
+
         $credentials = [
             'name' => $validated['name'],
             'password' => $validated['password'],
         ];
 
-        if (! Auth::attempt($credentials, $this->remember)) {
+        if (!Auth::attempt($credentials, $this->remember)) {
             RateLimiter::hit($throttleKey, 60);
 
             throw ValidationException::withMessages([

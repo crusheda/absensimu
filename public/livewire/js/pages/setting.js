@@ -37,8 +37,26 @@
         updateThemeButtons();
     }
 
+    /* =====================================================
+    ANDROID PLAY STORE PROMOTION
+    ===================================================== */
+    function initAndroidPlayStore() {
+        const section = document.getElementById(
+            'settingAndroidPlayStore'
+        );
+
+        if (!section) return;
+
+        const isAndroid = /Android/i.test(
+            navigator.userAgent || ''
+        );
+
+        section.hidden = !isAndroid;
+    }
+
     function initSettingPage() {
         updateThemeButtons();
+        initAndroidPlayStore();
     }
 
     /* =====================================================

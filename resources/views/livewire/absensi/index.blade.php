@@ -98,13 +98,6 @@
 
         </div>
 
-        <div class="absensi-message-summary is-info" id="absensi-server-message" role="status" aria-live="polite">
-            <i class="bi bi-info-circle-fill"></i>
-            <span id="absensi-server-message-text">
-                Sedang memeriksa status absensi Anda...
-            </span>
-        </div>
-
     </section>
 
     <section class="absensi-map-panel">
@@ -220,6 +213,13 @@
                 <div class="absensi-live-clock" id="absensi-clock">--:--:--</div>
             </div>
 
+            <div class="absensi-message-summary is-info" id="absensi-server-message" role="status" aria-live="polite">
+                <i class="bi bi-info-circle-fill"></i>
+                <span id="absensi-server-message-text">
+                    Sedang memeriksa status absensi Anda...
+                </span>
+            </div>
+
             <div class="absensi-mode-grid">
                 <button type="button" class="absensi-mode" data-mode="berangkat">
                     <i class="bi bi-box-arrow-in-right"></i>
@@ -235,7 +235,7 @@
 
                 <button type="button" class="absensi-mode" data-mode="ijin">
                     <i class="bi bi-clipboard2-check"></i>
-                    <span>Ijin</span>
+                    <span>Ijin Tidak Masuk</span>
                     <small>Pengajuan ijin</small>
                 </button>
 

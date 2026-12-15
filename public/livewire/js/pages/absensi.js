@@ -988,12 +988,12 @@
             } else if (oncall) {
                 setText(
                     panel.attendance,
-                    'Absensi on-call tercatat'
+                    'Absensi Dinas Luar tercatat'
                 );
 
                 attendanceDetail = oncall.tgl_in
                     ? `Waktu masuk ${formatTime(oncall.tgl_in)}`
-                    : 'Data on-call sudah ditemukan';
+                    : 'Data absensi Dinas Luar sudah ditemukan';
 
             } else if (openOvernight) {
                 setText(
@@ -1102,7 +1102,7 @@
                 setMessage(
                     ijin
                         ? 'Pengajuan izin Anda sudah tercatat hari ini.'
-                        : 'Data absensi on-call Anda sudah tercatat hari ini.',
+                        : 'Data absensi Dinas Luar Anda sudah tercatat hari ini.',
                     'info'
                 );
 

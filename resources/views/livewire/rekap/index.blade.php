@@ -240,9 +240,3 @@
     </section>
 
 </div>
-
-@push('scripts')
-    <script
-        src="{{ asset('livewire/js/pages/rekap.js') }}"
-    ></script>
-@endpush

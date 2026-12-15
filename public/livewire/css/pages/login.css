@@ -574,3 +574,98 @@ html[data-theme="dark"] .login-brand-logo {
         transition-duration: .01ms !important;
     }
 }
+
+/* =========================================================
+   LOGIN SUBMIT LOADING
+   ========================================================= */
+
+.login-submit {
+    position: relative;
+    transition:
+        opacity .2s ease,
+        transform .2s ease,
+        background .2s ease;
+}
+
+.login-submit:disabled,
+.login-submit.is-loading {
+    opacity: .75;
+    cursor: not-allowed !important;
+    pointer-events: none;
+    transform: none;
+}
+
+.login-submit-content {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    width: 100%;
+}
+
+.login-spin {
+    display: inline-block;
+    animation: loginSpin .8s linear infinite;
+}
+
+@keyframes loginSpin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+/* =========================================================
+   LOGIN - INTEGRITY WARNING
+========================================================= */
+
+.login-integrity-alert {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 14px 15px;
+    border: 1px solid rgba(245, 158, 11, .25);
+    border-radius: 13px;
+    background: rgba(245, 158, 11, .09);
+}
+
+.login-integrity-icon {
+    flex: 0 0 35px;
+    width: 35px;
+    height: 35px;
+    display: grid;
+    place-items: center;
+    border-radius: 10px;
+    background: rgba(245, 158, 11, .15);
+    color: #d97706;
+    font-size: 19px;
+}
+
+.login-integrity-content {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+}
+
+.login-integrity-content strong {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text-primary);
+}
+
+.login-integrity-content p {
+    margin: 0;
+    font-size: 11px;
+    line-height: 1.7;
+    color: var(--text-secondary);
+}
+
+/* Dark mode */
+[data-theme="dark"] .login-integrity-alert {
+    background: rgba(245, 158, 11, .08);
+    border-color: rgba(245, 158, 11, .2);
+}
+
+[data-theme="dark"] .login-integrity-icon {
+    color: #fbbf24;
+}

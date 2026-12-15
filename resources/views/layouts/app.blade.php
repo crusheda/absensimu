@@ -66,6 +66,7 @@
     <link rel="stylesheet" href="{{ asset('livewire/css/pages/jadwal.css') }}">
     <link rel="stylesheet" href="{{ asset('livewire/css/pages/rekap.css') }}">
     <link rel="stylesheet" href="{{ asset('livewire/css/pages/absensi.css') }}?v={{ filemtime(public_path('livewire/css/pages/absensi.css')) }}">
+    <link rel="stylesheet" href="{{ asset('livewire/css/pages/setting.css') }}">
 
     @livewireStyles
     @stack('styles')
@@ -111,7 +112,7 @@
             <a href="{{ url('/dashboard') }}" class="brand-link">
                 <span class="brand-logo">
                     <img
-                        src="{{ asset('icons/icon_light.svg') }}"
+                        src="{{ asset('icons/icon.svg') }}"
                         alt="Logo"
                         onerror="this.style.display='none'"
                     >
@@ -373,6 +374,7 @@
 <script src="{{ asset('livewire/js/pages/absensi.js') }}?v={{ filemtime(public_path('livewire/js/pages/absensi.js')) }}"></script>
 
 <script src="{{ asset('livewire/js/pages/jadwal.js') }}"></script>
+<script src="{{ asset('livewire/js/pages/rekap.js') }}"></script>
 <script src="{{ asset('livewire/js/pages/setting.js') }}"></script>
 
 @stack('scripts')

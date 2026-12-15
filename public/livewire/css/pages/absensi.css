@@ -1078,9 +1078,10 @@ html[data-theme="dark"] .absensi-keterangan-wrap textarea {
 
 .absensi-message-summary {
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     gap: 10px;
     margin-top: 14px;
+    margin-bottom: 14px;
     padding: 12px 14px;
     border: 1px solid transparent;
     border-radius: 11px;

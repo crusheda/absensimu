@@ -72,8 +72,6 @@
                             autocapitalize="none"
                             spellcheck="false"
                             maxlength="255"
-                            readonly
-                            data-autofill-unlock
                         >
 
                         @if($name)
@@ -113,8 +111,6 @@
                             placeholder="Masukkan password"
                             autocomplete="current-password"
                             maxlength="255"
-                            readonly
-                            data-autofill-unlock
                         >
 
                         <button
@@ -158,7 +154,7 @@
                     </label>
 
                     <a
-                        href="https://simrsmu.com/lupapassword"
+                        href="https://simrsmu.com/v4/lupa-password"
                         target="_blank"
                         rel="noopener noreferrer"
                         class="login-forgot"
@@ -173,14 +169,15 @@
                     class="login-submit"
                     wire:loading.attr="disabled"
                     wire:target="login"
+                    wire:loading.class="is-loading"
                 >
-                    <span wire:loading.remove wire:target="login">
+                    <span wire:loading.remove wire:target="login" class="login-submit-content">
                         Masuk
-                        <i class="bi bi-arrow-right"></i>
+                        <i class="bi bi-box-arrow-in-right"></i>
                     </span>
 
-                    <span wire:loading wire:target="login">
-                        <span class="spinner-border spinner-border-sm me-2"></span>
+                    <span wire:loading wire:target="login" class="login-submit-content">
+                        <span class="bi bi-arrow-repeat login-spin me-1"></span>
                         Memproses...
                     </span>
                 </button>
@@ -190,7 +187,25 @@
                     <span>Koneksi dan autentikasi dilindungi sistem.</span>
                 </div>
 
+                {{-- PERINGATAN KEPATUHAN --}}
+                <div class="login-integrity-alert" role="alert">
+                    <div class="login-integrity-icon">
+                        <i class="bi bi-shield-exclamation"></i>
+                    </div>
+
+                    <div class="login-integrity-content">
+                        <strong>Komitmen Integritas dan Kedisiplinan</strong>
+
+                        <p>
+                            Segala bentuk kecurangan dalam penggunaan aplikasi
+                            E-Absensi akan tercatat dalam database SDI dan
+                            ditindaklanjuti sesuai dengan kebijakan yang berlaku.
+                        </p>
+                    </div>
+                </div>
+
             </form>
+
         </div>
 
         {{-- Footer --}}

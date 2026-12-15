@@ -142,6 +142,55 @@
         </div>
     </section>
 
+    {{-- ANDROID APP - GOOGLE PLAY STORE --}}
+    <section
+        class="setting-section setting-android-playstore"
+        id="settingAndroidPlayStore"
+        hidden
+    >
+        <div class="setting-section-header">
+            <div class="setting-section-icon setting-playstore-icon">
+                <i class="bi bi-google-play"></i>
+            </div>
+
+            <div>
+                <h3>E-Absensi Android</h3>
+                <p>Lebih praktis dengan aplikasi Android.</p>
+            </div>
+        </div>
+
+        <a
+            href="https://play.google.com/store/apps/details?id=com.sakudewa.absensi&amp;pcampaignid=web_share"
+            class="setting-playstore-card"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Download E-Absensi di Google Play Store"
+        >
+            <img
+                src="{{ asset('images/eabsensi_play_store_promotion.png') }}"
+                alt="E-Absensi is already on Play Store"
+                class="setting-playstore-image"
+                loading="lazy"
+            >
+
+            <div class="setting-playstore-footer">
+                <div class="setting-playstore-description">
+                    <strong>Download E-Absensi</strong>
+                    <span>
+                        Nikmati pengalaman absensi yang lebih mudah
+                        langsung dari smartphone Android Anda.
+                    </span>
+                </div>
+
+                <span class="setting-playstore-button">
+                    <i class="bi bi-google-play"></i>
+                    Google Play
+                    <i class="bi bi-arrow-up-right"></i>
+                </span>
+            </div>
+        </a>
+    </section>
+
     {{-- INFORMASI APLIKASI --}}
     <section class="setting-section">
         <div class="setting-section-header">
@@ -218,9 +267,3 @@
     </div>
 
 </div>
-
-@once
-    @push('styles')
-        <link rel="stylesheet" href="{{ asset('livewire/css/pages/setting.css') }}">
-    @endpush
-@endonce

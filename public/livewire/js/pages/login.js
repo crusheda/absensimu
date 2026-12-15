@@ -93,27 +93,43 @@
     }
 
     function initAutofill() {
-        const unlockInput = (input) => {
-            if (!input || !input.hasAttribute('readonly')) return;
+        function unlockCredentialInputs() {
+            const inputs = document.querySelectorAll(
+                'input[autocomplete="username"], ' +
+                'input[autocomplete="current-password"], ' +
+                'input[data-autofill-unlock]'
+            );
 
-            input.removeAttribute('readonly');
-        };
+            inputs.forEach(input => {
+                if (input.hasAttribute('readonly')) {
+                    input.removeAttribute('readonly');
+                }
+            });
+        }
 
-        // Buka akses autofill sebelum input menerima fokus dari klik.
+        // Buka kedua input sebelum browser menampilkan pilihan autofill.
         document.addEventListener('pointerdown', function (event) {
-            const input = event.target.closest('[data-autofill-unlock]');
+            const input = event.target.closest(
+                'input[autocomplete="username"], ' +
+                'input[autocomplete="current-password"], ' +
+                'input[data-autofill-unlock]'
+            );
 
             if (input) {
-                unlockInput(input);
+                unlockCredentialInputs();
             }
         }, true);
 
-        // Mendukung navigasi keyboard menggunakan Tab.
+        // Mendukung navigasi menggunakan keyboard.
         document.addEventListener('focusin', function (event) {
-            const input = event.target.closest('[data-autofill-unlock]');
+            const input = event.target.closest(
+                'input[autocomplete="username"], ' +
+                'input[autocomplete="current-password"], ' +
+                'input[data-autofill-unlock]'
+            );
 
             if (input) {
-                unlockInput(input);
+                unlockCredentialInputs();
             }
         }, true);
     }
