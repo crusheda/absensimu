@@ -65,7 +65,7 @@
     {{-- E-Absensi Per Page CSS --}}
     <link rel="stylesheet" href="{{ asset('livewire/css/pages/jadwal.css') }}">
     <link rel="stylesheet" href="{{ asset('livewire/css/pages/rekap.css') }}">
-    <link rel="stylesheet" href="{{ asset('livewire/css/pages/absensi.css') }}">
+    <link rel="stylesheet" href="{{ asset('livewire/css/pages/absensi.css') }}?v={{ filemtime(public_path('livewire/css/pages/absensi.css')) }}">
 
     @livewireStyles
     @stack('styles')

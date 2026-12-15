@@ -1,5 +1,4 @@
-
-const CACHE_NAME = 'eabsensi-static-v1';
+const CACHE_NAME = 'eabsensi-static-v2';
 const OFFLINE_URL = '/offline';
 
 const STATIC_DESTINATIONS = [
@@ -68,6 +67,47 @@ self.addEventListener('fetch', event => {
 
     // Jangan cache URL dengan query string dinamis.
     if (url.search) return;
+
+    // =====================================================
+    // JAVASCRIPT: NETWORK FIRST
+    // =====================================================
+
+    if (request.destination === 'script') {
+        event.respondWith(
+            (async () => {
+                const cache = await caches.open(CACHE_NAME);
+
+                try {
+                    const response = await fetch(request);
+
+                    if (
+                        response &&
+                        response.ok &&
+                        response.type === 'basic' &&
+                        !response.headers.has('Set-Cookie')
+                    ) {
+                        await cache.put(
+                            request,
+                            response.clone()
+                        );
+                    }
+
+                    return response;
+
+                } catch (error) {
+                    const cached = await cache.match(request);
+
+                    if (cached) {
+                        return cached;
+                    }
+
+                    throw error;
+                }
+            })()
+        );
+
+        return;
+    }
 
     event.respondWith(
         caches.open(CACHE_NAME).then(async cache => {

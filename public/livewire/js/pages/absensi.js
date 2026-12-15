@@ -537,14 +537,16 @@
                 : `${Math.round(distance)} meter`;
         }
 
+        let lastAvailabilityMinute = null;
+
         function updateClock() {
             const clock = $root('#absensi-clock');
 
-            if (clock) {
-                const clockTime = new Date(
-                    Date.now() + (state.serverTimeOffset || 0)
-                );
+            const clockTime = new Date(
+                Date.now() + (state.serverTimeOffset || 0)
+            );
 
+            if (clock) {
                 clock.textContent =
                     clockTime.toLocaleTimeString('id-ID', {
                         hour12: false,
@@ -552,7 +554,16 @@
                     }) + ' WIB';
             }
 
-            updateSubmitState();
+            // Evaluasi ulang ketersediaan mode hanya setiap pergantian menit.
+            const now = getJakartaNow();
+
+            const minuteKey = `${now.dateKey}-${now.minutes}`;
+
+            if (minuteKey !== lastAvailabilityMinute) {
+                lastAvailabilityMinute = minuteKey;
+
+                updateSubmitState();
+            }
         }
 
         function calculateDistance(lat1, lng1, lat2, lng2) {
@@ -1719,6 +1730,14 @@
                     labels[state.mode] || 'Absensi Belum Tersedia'
                 );
             }
+
+            console.log('[ABSENSI MODE DEBUG]', {
+                availability: getModeAvailability(),
+                initLoading: state.initLoading,
+                initFailed: state.initFailed,
+                submitting: state.submitting,
+                mode: state.mode,
+            });
 
             return previousMode !== state.mode;
         }

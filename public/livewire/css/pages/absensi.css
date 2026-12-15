@@ -1435,3 +1435,18 @@ html[data-theme="dark"] .absensi-keterangan-wrap textarea {
         transition: none;
     }
 }
+
+/* =========================================================
+   ABSENSI MODE - DISABLED STATE
+   ========================================================= */
+
+#absensi-app .absensi-mode:disabled,
+#absensi-app .absensi-mode.is-disabled,
+#absensi-app .absensi-mode[aria-disabled="true"] {
+    opacity: .42 !important;
+    cursor: not-allowed !important;
+    pointer-events: none !important;
+    transform: none !important;
+    filter: grayscale(.15);
+    box-shadow: none !important;
+}
